@@ -1,0 +1,31 @@
+timestamp_utc=2026-11-29T09:20:05Z
+pid=3283711
+cmdline=/flagos/bin/python -c import sys,torch,torch_gcu,pytest; torch.gcu.set_device(1); assert torch.gcu.current_device()==1; raise SystemExit(pytest.main(sys.argv[1:])) tests/flag_attn/test_parallax.py -q -vv --durations=0 
+affinity=pid 3283711's current affinity list: 32-63
+--- efsmi id -> pci ---
+0 23:00.0
+1 33:00.0
+2 34:00.0
+3 43:00.0
+4 63:00.0
+5 83:00.0
+6 84:00.0
+7 a3:00.0
+--- /dev/gcuN -> PCI (sysfs) ---
+gcu0 gcu0
+  pci=0000:83:00.0
+gcu1 gcu1
+  pci=0000:43:00.0
+gcu2 gcu2
+  pci=0000:33:00.0
+gcu3 gcu3
+  pci=0000:34:00.0
+gcu4 gcu4
+  pci=0000:84:00.0
+gcu5 gcu5
+  pci=0000:a3:00.0
+--- test process open gcu fds ---
+/proc/3283711/fd/18 -> /dev/gcuctl
+/proc/3283711/fd/4 -> /dev/gcuctl
+/proc/3283711/fd/5 -> /dev/gcuctl
+/proc/3283711/fd/7 -> /dev/gcu2

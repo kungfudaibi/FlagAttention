@@ -1,0 +1,6 @@
+baseline            line   6  key 46b218afd881c854b8ec2a71
+comment above       line   7  key 9e30f4c6aa646c1c9d40ee29  changed=True
+shifted +2 lines    line   8  key 1b8578d359c5e994ae15677c  changed=True
+
+comment insertion changes cache_key : True
+line shift alone  changes cache_key : True

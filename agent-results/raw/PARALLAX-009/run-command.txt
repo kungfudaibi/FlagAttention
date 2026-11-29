@@ -1,0 +1,5 @@
+# Official task command (scheduler config, command_timeout_s=14400)
+/flagos/bin/python -c "import torch,torch_gcu,pytest,sys; torch.gcu.set_device(1); assert torch.gcu.current_device()==1; raise SystemExit(pytest.main(sys.argv[1:]))" tests/flag_attn/test_parallax.py -q -vv --durations=0
+# Wrapped exactly as the scheduler does:
+# timeout --signal=TERM --kill-after=10s 14400s taskset -c 32-63 <above>
+# Environment: PYTHONPATH=$PWD/src:$PWD:$PYTHONPATH, TRITON_CACHE_DIR unset (shared $HOME/.triton/cache)

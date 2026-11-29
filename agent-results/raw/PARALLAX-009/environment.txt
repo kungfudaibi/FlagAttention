@@ -1,0 +1,22 @@
+date_utc=2026-11-29T10:31:27Z
+host=vm-dhrj-gd-zone7-d-s60-48g-1-17
+kernel=6.8.0-117-generic
+python=Python 3.12.13
+torch=2.10.0+cpu
+triton=3.6.0
+pytest=8.3.5
+flagtree_path=/opt/flagtree
+libtriton_mtime=2026-10-25 09:44:39.000000000 +0000
+triton_cache_dir=<unset -> /home/gcuagent/.triton/cache>
+PYTHONPATH=/opt/flagtree
+TORCH_GCU_ENABLE_INT64_AND_UINT64=1
+TRITON_CACHE_AUTOTUNING=1
+TRITON_F32_DEFAULT=<unset at shell level; test sets ieee>
+PARALLAX_STATIC_D64=<unset>
+PARALLAX_ROW_TILE_D64=<unset>
+PARALLAX_FIXED_D64=<unset>
+FLAG_ATTN_USE_TUNED_CONFIGS=<unset, default 1>
+FLAG_ATTN_FAST_AUTOTUNE=<unset, default 0>
+cache_dirs=6114
+cache_size=6.5G
+device=1 pci=33:00.0 cpu=32-63

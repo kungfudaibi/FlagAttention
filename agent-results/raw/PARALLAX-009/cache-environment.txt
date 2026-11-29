@@ -1,0 +1,15 @@
+timestamp=2026-11-29T09:02:39Z
+pwd=/workspace/agent-workspaces/parallax-kernel-profile-1/.cache/revision-workspaces/parallax-009
+git=5ad35f249e3c420171279fcdeb7b211abf0f3244
+branch=agent/enflame-parallax-009-revision
+host=vm-dhrj-gd-zone7-d-s60-48g-1-17
+kernel=6.8.0-117-generic
+python=Python 3.12.13
+triton_cache_dir=<unset>
+triton_cache_autotuning=1
+home_triton_cache_entries=5730
+home_triton_cache_size=5.8G
+pytest_cache_present=yes
+pytest_cache_nodeids=0
+env_parallax=
+loadavg=24.31 24.17 24.06 1/17244 3283635
