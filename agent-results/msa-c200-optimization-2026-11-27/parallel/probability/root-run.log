@@ -1,0 +1,68 @@
+[W1127 07:58:34.144197343 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 11-27 07:58:35 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 11-27 07:58:35 [__init__.py:46] - fl -> vllm_fl:register
+INFO 11-27 07:58:35 [__init__.py:58] Loading plugin fl
+INFO 11-27 07:58:41 [__init__.py:237] Platform plugin fl is activated
+WARNING 11-27 07:58:42 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 11-27 07:58:43 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-11-27 07:58:43] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-11-27 07:58:43] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-11-27 07:58:43] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-11-27 07:58:43] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 11-27 07:58:43 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 11-27 07:58:43 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-11-27 07:58:43] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-11-27 07:58:43] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:149: UserWarning: GCU not support Long use Int replace, maybe lead to unexpected overflow issues. (Triggered internally at /builds/workspace/torch_gcu/torch_gcu/csrc/gcu/gcu_utils.h:28.)
+  return fn(*args, **kwargs)
+WARMUP ahead_alpha_vector
+
+
+
+
+
+
+INPLACE_PATCH %arg33 %396 %406 preserve_alpha_old %876
+INPLACE_PATCH %arg34 %403 %407 preserve_alpha_old %1139
+FWD_IR early removed loads 16 static conditional reduction copies 16
+ROW_MAX_BROADCAST vector 0 %arg33 %880 removed DTE and wait
+ROW_MAX_BROADCAST vector 1 %arg34 %1143 removed DTE and wait
+ALPHA_IR vector 0 removed %923 forwarded %alpha_packed0
+ALPHA_IR vector 1 removed %1186 forwarded %alpha_packed1
+
+
+COMPILED ahead_alpha_vector (512, 1, 1) KernelMetadata(allow_fp8e4b15=False, allow_fp8e4nv=False, allowed_dot_input_precisions=['ieee'], arch='gcu300', backend_name='gcu', cluster_dims=(1, 1, 1), debug=False, default_dot_input_precision='ieee', deprecated_fp8_dot_operand_dtypes=[], enable_fp_fusion=False, enable_i64=False, enable_stride0=False, extern_libs=[], hash='dd730565fcb48ceef43d0f7d069145d44161ea0b7d225a8ccb076ed72347b87e', instrumentation_mode='', launch_cooperative_grid=False, launch_pdl=False, max_dsm=0, max_local=1572352, max_num_imprecise_acc_default=0, max_shared=8388608, name='_ahead_alpha_vector_direct', num_buffers_warp_spec=0, num_consumer_groups=0, num_ctas=1, num_stages=1, num_warps=1, ptr_int_args=[], redundant_sip=False, reg_dec_producer=0, reg_inc_consumer=0, sanitize_overflow=False, shared=0, supported_fp8_dtypes=[], target=GPUTarget(backend='gcu', arch='dtu-enflame-tops--gcu300', warp_size=12), tle_raw=False, tle_raw_deferred=False, triton_version='3.6.0', vector_length=512, warp_size=1)
+WARMUP ahead_alpha_pvector
+INPLACE_PATCH %arg33 %396 %406 preserve_alpha_old %876
+INPLACE_PATCH %arg34 %403 %407 preserve_alpha_old %1139
+FWD_IR early removed loads 16 static conditional reduction copies 16
+ROW_MAX_BROADCAST vector 0 %arg33 %880 removed DTE and wait
+ROW_MAX_BROADCAST vector 1 %arg34 %1143 removed DTE and wait
+ALPHA_IR vector 0 removed %923 forwarded %alpha_packed0
+ALPHA_IR vector 1 removed %1186 forwarded %alpha_packed1
+P_IR 0 %881 removed 8 P stores and 8 P loads; kept FP32 MAC and BF16 PV conversion
+P_IR 1 %1144 removed 8 P stores and 8 P loads; kept FP32 MAC and BF16 PV conversion
+
+
+COMPILED ahead_alpha_pvector (512, 1, 1) KernelMetadata(allow_fp8e4b15=False, allow_fp8e4nv=False, allowed_dot_input_precisions=['ieee'], arch='gcu300', backend_name='gcu', cluster_dims=(1, 1, 1), debug=False, default_dot_input_precision='ieee', deprecated_fp8_dot_operand_dtypes=[], enable_fp_fusion=False, enable_i64=False, enable_stride0=False, extern_libs=[], hash='2d4edcb7239203442f2a67c6b1c1cd8000cef6e33d4d97d969eb43d9f9de142e', instrumentation_mode='', launch_cooperative_grid=False, launch_pdl=False, max_dsm=0, max_local=1572352, max_num_imprecise_acc_default=0, max_shared=8388608, name='_ahead_alpha_pvector_direct', num_buffers_warp_spec=0, num_consumer_groups=0, num_ctas=1, num_stages=1, num_warps=1, ptr_int_args=[], redundant_sip=False, reg_dec_producer=0, reg_inc_consumer=0, sanitize_overflow=False, shared=0, supported_fp8_dtypes=[], target=GPUTarget(backend='gcu', arch='dtu-enflame-tops--gcu300', warp_size=12), tle_raw=False, tle_raw_deferred=False, triton_version='3.6.0', vector_length=512, warp_size=1)
+VERIFY ahead_alpha_vector True True
+VERIFY ahead_alpha_pvector True True
+SAMPLES {"ahead_alpha_vector": {"direct": [2.5068600177764893, 2.4868059158325195, 2.489206075668335, 2.511075973510742, 2.4906160831451416, 2.4799060821533203, 2.499540090560913, 2.488379955291748, 2.5034260749816895, 2.486340045928955, 2.4920101165771484, 2.5082099437713623, 2.5129199028015137, 2.4809539318084717, 2.4952359199523926, 2.4915599822998047, 2.504430055618286, 2.505660057067871, 2.5111639499664307, 2.486759901046753, 2.5081939697265625, 2.478209972381592, 2.5092461109161377, 2.496556043624878, 2.4903600215911865, 2.641334056854248, 2.4796359539031982, 2.496269941329956, 2.4998559951782227, 2.4850199222564697, 2.4932401180267334, 2.5035901069641113, 2.4963300228118896, 2.4883201122283936, 2.4981439113616943, 2.495850086212158], "chain": [4.18963623046875, 4.103519916534424, 4.097549915313721, 4.1226301193237305, 4.100430011749268, 4.136760234832764, 4.111365795135498, 4.099589824676514, 4.1094441413879395, 4.087724208831787, 4.0995001792907715, 4.116390228271484, 4.120244026184082, 4.094173908233643, 4.100639820098877, 4.095826148986816, 4.108590126037598, 4.108829975128174, 4.117770195007324, 4.093649864196777, 4.110703945159912, 4.082280158996582, 4.114019870758057, 4.103819847106934, 4.105003833770752, 4.672440052032471, 4.0952558517456055, 4.101960182189941, 4.098825931549072, 4.090005874633789, 4.12185001373291, 4.132259845733643, 4.117889881134033, 4.097504138946533, 4.103280067443848, 4.497556209564209]}, "ahead_alpha_pvector": {"direct": [2.4829039573669434, 2.4937961101531982, 2.4785261154174805, 2.4850940704345703, 2.480940103530884, 2.4874799251556396, 2.4718499183654785, 2.4528439044952393, 2.4873299598693848, 2.5008440017700195, 2.486340045928955, 2.5009500980377197, 2.469046115875244, 2.4969899654388428, 2.4707260131835938, 2.482110023498535, 2.4902100563049316, 2.4616661071777344, 2.511794090270996, 2.4732160568237305, 2.49100399017334, 2.4576001167297363, 2.483894109725952, 2.4884541034698486, 2.4352059364318848, 2.4628660678863525, 2.4664199352264404, 2.489206075668335, 2.4770400524139404, 2.4621899127960205, 2.462519884109497, 2.474924087524414, 2.5032899379730225, 2.4899260997772217, 2.4720458984375, 2.470289945602417], "chain": [4.10287618637085, 4.107419967651367, 4.106686115264893, 4.098989963531494, 4.090740203857422, 4.096350193023682, 4.081319808959961, 4.057139873504639, 4.5071258544921875, 4.115595817565918, 4.100369930267334, 4.111633777618408, 4.0732197761535645, 4.102859973907471, 4.072934150695801, 4.0914459228515625, 4.1038498878479, 4.067026138305664, 4.114486217498779, 4.085939884185791, 4.094250202178955, 4.067490100860596, 4.097445964813232, 4.0917158126831055, 4.038509845733643, 4.06753396987915, 4.0751237869262695, 4.1071062088012695, 4.086900234222412, 4.0679402351379395, 4.065646171569824, 4.181459903717041, 4.130504131317139, 4.1050801277160645, 4.083930015563965, 4.132979869842529]}}
+MEDIANS {"ahead_alpha_vector": {"direct": 2.496060013771057, "chain": 4.104411840438843}, "ahead_alpha_pvector": {"direct": 2.4815250635147095, "chain": 4.095300197601318}}
+PAIRED direct ahead_alpha_vector ahead_alpha_pvector -0.016643047332763672 29
+PAIRED chain ahead_alpha_vector ahead_alpha_pvector -0.013447046279907227 26
+SEED_VERIFY 17 ahead_alpha_pvector True True
+SEED_VERIFY 73 ahead_alpha_pvector True True
+SEED_VERIFY 127 ahead_alpha_pvector True True

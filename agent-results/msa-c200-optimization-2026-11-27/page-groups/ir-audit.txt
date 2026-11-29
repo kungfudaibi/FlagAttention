@@ -1,0 +1,36 @@
+ahead_alpha_akgcu fatbin SHA256 af704b059e6522cd80ddebbcba765ce8bd8eed21318431d130e0a7905171af50
+  LLIR local B 166912 QK 2 PV 2
+  GCUIR line 706: %ak_first_0 = "arith.addi"(%370, %50) <{overflowFlags = #arith.overflow<none>}> : (i32, i32) -> i32
+  GCUIR line 711: %ak_first_5 = "arith.addi"(%391, %ak_first_4) <{overflowFlags = #arith.overflow<none>}> : (i64, i64) -> i64
+  GCUIR line 715: "memref_ext.slice_start"(%792, %ak_first_8, %41, %41, %25, %42, %12) <{operandSegmentSizes = array<i32: 1, 1, 2, 1, 1, 1>}> : (memref<128x128xbf16>, memref<?x?xbf16>, i32, i32, bf16, memref<9xi32>, index) -> ()
+  GCUIR line 1253: %ak_next_iter = "arith.addi"(%arg32, %37) : (i32, i32) -> i32
+  GCUIR line 1254: %ak_has_next = "arith.cmpi"(%ak_next_iter, %22) <{predicate = 2 : i64}> : (i32, i32) -> i1
+  GCUIR line 1256: %ak_next_0 = "arith.addi"(%1059, %50) <{overflowFlags = #arith.overflow<none>}> : (i32, i32) -> i32
+  GCUIR line 1261: %ak_next_5 = "arith.addi"(%391, %ak_next_4) <{overflowFlags = #arith.overflow<none>}> : (i64, i64) -> i64
+  GCUIR line 1265: "memref_ext.slice_start"(%792, %ak_next_8, %41, %41, %25, %42, %12) <{operandSegmentSizes = array<i32: 1, 1, 2, 1, 1, 1>}> : (memref<128x128xbf16>, memref<?x?xbf16>, i32, i32, bf16, memref<9xi32>, index) -> ()
+ahead_alpha_groups1 fatbin SHA256 41c83d6fc492aae82635ff602f22f53ee89f68e80b725cad301a8ae4d25d583e
+  LLIR local B 166912 QK 2 PV 2
+  GCUIR line 697: %ak_first_0 = "arith.addi"(%358, %48) <{overflowFlags = #arith.overflow<none>}> : (i32, i32) -> i32
+  GCUIR line 702: %ak_first_5 = "arith.addi"(%379, %ak_first_4) <{overflowFlags = #arith.overflow<none>}> : (i64, i64) -> i64
+  GCUIR line 706: "memref_ext.slice_start"(%722, %ak_first_8, %36, %36, %24, %40, %11) <{operandSegmentSizes = array<i32: 1, 1, 2, 1, 1, 1>}> : (memref<128x128xbf16>, memref<?x?xbf16>, i32, i32, bf16, memref<9xi32>, index) -> ()
+  GCUIR line 1244: %ak_next_iter = "arith.addi"(%arg38, %37) : (i32, i32) -> i32
+  GCUIR line 1245: %ak_has_next = "arith.cmpi"(%ak_next_iter, %20) <{predicate = 2 : i64}> : (i32, i32) -> i1
+  GCUIR line 1247: %ak_next_0 = "arith.addi"(%989, %48) <{overflowFlags = #arith.overflow<none>}> : (i32, i32) -> i32
+  GCUIR line 1252: %ak_next_5 = "arith.addi"(%379, %ak_next_4) <{overflowFlags = #arith.overflow<none>}> : (i64, i64) -> i64
+  GCUIR line 1256: "memref_ext.slice_start"(%722, %ak_next_8, %36, %36, %24, %40, %11) <{operandSegmentSizes = array<i32: 1, 1, 2, 1, 1, 1>}> : (memref<128x128xbf16>, memref<?x?xbf16>, i32, i32, bf16, memref<9xi32>, index) -> ()
+ahead_alpha_groups2 fatbin SHA256 2263c356554201bd4b055ce7a6f23462903c0c58af5ed5145611612453027628
+  LLIR local B 166912 QK 2 PV 2
+  GCUIR line 829: %ak_first_0 = "arith.addi"(%447, %52) <{overflowFlags = #arith.overflow<none>}> : (i32, i32) -> i32
+  GCUIR line 834: %ak_first_5 = "arith.addi"(%468, %ak_first_4) <{overflowFlags = #arith.overflow<none>}> : (i64, i64) -> i64
+  GCUIR line 838: "memref_ext.slice_start"(%820, %ak_first_8, %38, %38, %26, %44, %14) <{operandSegmentSizes = array<i32: 1, 1, 2, 1, 1, 1>}> : (memref<128x128xbf16>, memref<?x?xbf16>, i32, i32, bf16, memref<9xi32>, index) -> ()
+  GCUIR line 1377: %ak_next_iter = "arith.addi"(%arg38, %41) : (i32, i32) -> i32
+  GCUIR line 1378: %ak_has_next = "arith.cmpi"(%ak_next_iter, %57) <{predicate = 2 : i64}> : (i32, i32) -> i1
+  GCUIR line 1380: %ak_next_0 = "arith.addi"(%1088, %52) <{overflowFlags = #arith.overflow<none>}> : (i32, i32) -> i32
+  GCUIR line 1385: %ak_next_5 = "arith.addi"(%468, %ak_next_4) <{overflowFlags = #arith.overflow<none>}> : (i64, i64) -> i64
+  GCUIR line 1389: "memref_ext.slice_start"(%820, %ak_next_8, %38, %38, %26, %44, %14) <{operandSegmentSizes = array<i32: 1, 1, 2, 1, 1, 1>}> : (memref<128x128xbf16>, memref<?x?xbf16>, i32, i32, bf16, memref<9xi32>, index) -> ()
+  GCUIR line 79: %56 = "arith.select"(%55, %38, %39) : (i1, i32, i32) -> i32
+  GCUIR line 80: %57 = "arith.select"(%55, %39, %40) : (i1, i32, i32) -> i32
+merge1 fatbin SHA256 91e258ad3cc868694eb7a1d6ead15c55292b5efcd5d829562d53c1bbb341c1b3
+  LLIR local B 10240 QK 0 PV 0
+merge2 fatbin SHA256 218974d657dcaebb5d5fa5a55c2d7976acaf17fed692016dc01b04eaaf5eed9f
+  LLIR local B 22528 QK 0 PV 0

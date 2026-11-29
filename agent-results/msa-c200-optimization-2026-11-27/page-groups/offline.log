@@ -1,0 +1,28 @@
+[W1127 10:39:08.531832072 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+OFFLINE_OK ahead_alpha_akgcu
+INPLACE_PATCH %arg39 %384 %394 preserve_alpha_old %806
+INPLACE_PATCH %arg40 %391 %395 preserve_alpha_old %1069
+FWD_IR early removed loads 16 static conditional reduction copies 16
+ROW_MAX_BROADCAST vector 0 %arg39 %810 removed DTE and wait
+ROW_MAX_BROADCAST vector 1 %arg40 %1073 removed DTE and wait
+ALPHA_IR vector 0 removed %853 forwarded %alpha_packed0
+ALPHA_IR vector 1 removed %1116 forwarded %alpha_packed1
+
+
+OFFLINE_OK ahead_alpha_groups1
+
+
+OFFLINE_OK merge1
+INPLACE_PATCH %arg39 %473 %483 preserve_alpha_old %904
+INPLACE_PATCH %arg40 %480 %484 preserve_alpha_old %1168
+FWD_IR early removed loads 16 static conditional reduction copies 16
+ROW_MAX_BROADCAST vector 0 %arg39 %908 removed DTE and wait
+ROW_MAX_BROADCAST vector 1 %arg40 %1172 removed DTE and wait
+ALPHA_IR vector 0 removed %951 forwarded %alpha_packed0
+ALPHA_IR vector 1 removed %1215 forwarded %alpha_packed1
+
+
+OFFLINE_OK ahead_alpha_groups2
+
+
+OFFLINE_OK merge2

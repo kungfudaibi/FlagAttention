@@ -1,0 +1,7 @@
+{
+  "target": {
+    "backend": "gcu",
+    "arch": "dtu-enflame-tops--gcu300",
+    "warp_size": 12
+  }
+}
