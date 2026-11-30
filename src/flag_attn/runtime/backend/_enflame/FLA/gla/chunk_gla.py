@@ -28,6 +28,19 @@ from ..cumsum import chunk_local_cumsum
 
 RCP_LN2 = 1.4426950216
 
+# PROFILEGLA-0001 single-variable experiment.  Default off: the production
+# contract below is byte-for-byte unchanged.  When enabled, forward keeps the
+# FP32 g_cumsum in ctx for FP16/BF16 inputs so backward does not
+# recompute it.  Rationale is evidence-based, not speculative: the kernel
+# timeline shows two chunk_local_cumsum_vector_kernel launches per step
+# (one in forward at t=0.142 ms, one inside the backward preamble at
+# t=2.968 ms) although forward already computed the tensor; the current code
+# discards it at chunk_gla.py:2205 purely to save memory on the
+# g.dtype != torch.float branch.
+KEEP_G_CUMSUM_ENABLED = (
+    os.environ.get("FLAGGEMS_ENFLAME_GLA_KEEP_G_CUMSUM", "0") == "1"
+)
+
 def _select_bwd_matrix_tiles(key_dim: int, value_dim: int) -> tuple[int, int]:
     """Select deterministic Enflame dv/dqkg tiles without runtime autotuning.
 
@@ -2203,7 +2216,10 @@ class ChunkGLAFunction(torch.autograd.Function):
         )
         # recompute g_cumsum in bwd pass
         if g.dtype != torch.float:
-            g_cumsum = None
+            # Recompute in backward -- unless the PROFILEGLA-0001 experiment
+            # asks to reuse the FP32 cumsum the forward pass already produced.
+            if not KEEP_G_CUMSUM_ENABLED:
+                g_cumsum = None
         else:
             g = None
         ctx.save_for_backward(q, k, v, g, g_cumsum, initial_state, A, chunk_indices)
