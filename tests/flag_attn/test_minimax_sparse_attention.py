@@ -1020,7 +1020,7 @@ def test_c200_batch_prefix_stops_at_first_mismatch(monkeypatch):
 
 @pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 32-page grouped prefill")
-@pytest.mark.parametrize("q_len", [512, 4096])
+@pytest.mark.parametrize("q_len", [128, 512, 1024, 4096])
 def test_c200_grouped_page_mask_high_bit(monkeypatch, q_len):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology
 
