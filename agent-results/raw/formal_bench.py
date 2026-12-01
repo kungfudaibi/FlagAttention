@@ -25,7 +25,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+# --repo lets this driver measure another checkout's bytes without touching it,
+# which is how the PROFILEMSA-0003 provenance rerun proves the 1ebdeda tree.
+REPO = os.environ.get("PROFILEMSA_REPO") or os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, REPO + "/src")
 sys.path.insert(0, REPO)
 import torch  # noqa: E402
