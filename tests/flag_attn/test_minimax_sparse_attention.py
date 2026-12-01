@@ -932,3 +932,31 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, capacity, seq_len):
     assert torch.equal(selections[0], selections[1])
     assert torch.isfinite(outputs[1]).all()
     assert torch.equal(outputs[0].view(torch.int16), outputs[1].view(torch.int16))
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 page-major prefill TopK")
+@pytest.mark.parametrize(("pages", "start"), [(128, 0), (512, 0), (512, 3)])
+def test_c200_topk_masks_loaded_future_pages(monkeypatch, pages, start):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    device = torch.device(test_backend.device)
+    if not has_c200_topology(device):
+        pytest.skip("requires C200 topology")
+    q_len = 1024
+    prefix_len = 13 * BLOCK
+    page = torch.arange(pages)[:, None]
+    visible = page <= (prefix_len + torch.arange(q_len)[None, :]) // BLOCK
+    scores = torch.where(visible, (page % 4).float(), float("inf"))
+    scores[3::7].masked_fill_(visible[3::7], float("nan"))
+    scores = scores.to(device).T.unsqueeze(0)
+    cu_q = torch.tensor([start, q_len], dtype=torch.int32, device=device)
+    prefix = torch.tensor([prefix_len], dtype=torch.int32, device=device)
+    expected = torch.full((1, q_len, 16), -7, dtype=torch.int32, device=device)
+    actual = expected.clone()
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "0")
+    minimax_m3_index_topk(scores, cu_q, prefix, q_len, 16, 1, 2, out=expected)
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")
+    minimax_m3_index_topk(scores, cu_q, prefix, q_len, 16, 1, 2, out=actual)
+    assert torch.equal(actual, expected)
+    assert (actual.cpu()[0, start:] <= (prefix_len + torch.arange(q_len - start)[:, None]) // BLOCK).all()

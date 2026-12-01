@@ -847,6 +847,7 @@ def _prefill_topk_rows_enflame(
     BLOCK_SIZE_N: tl.constexpr,
     SPARSE_BLOCK: tl.constexpr,
     BLOCK_SIZE_Q: tl.constexpr,
+    LOAD_FULL_PAGES: tl.constexpr = False,
 ):
     """Keep a bounded multi-row score tile live across TopK reductions."""
     request_id = tl.program_id(1)
@@ -861,12 +862,22 @@ def _prefill_topk_rows_enflame(
     real_selected = tl.minimum(valid_blocks, TOPK)
     block_ids = tl.arange(0, BLOCK_SIZE_N)
     available = q_valid[:, None] & (block_ids[None, :] < valid_blocks[:, None])
-    values = tl.load(
-        score_ptr + head_id * stride_sh + (q_start + query_ids[:, None]) * stride_sn + block_ids[None, :] * stride_sk,
-        mask=available,
-        other=float("-inf"),
-    )
-    values = tl.where(values == values, values, float("-inf"))
+    if LOAD_FULL_PAGES:
+        # A zero start aligns the query and page tiles with the physical
+        # score extent. Offset requests retain the masked addressing path.
+        if q_start == 0:
+            values = tl.load(score_ptr + query_ids[:, None] * stride_sn + block_ids[None, :] * stride_sk)
+        else:
+            ptrs = score_ptr + (q_start + query_ids[:, None]) * stride_sn + block_ids[None, :] * stride_sk
+            values = tl.load(ptrs, mask=available, other=float("-inf"))
+        values = tl.where(available & (values == values), values, float("-inf"))
+    else:
+        values = tl.load(
+            score_ptr + head_id * stride_sh + (q_start + query_ids[:, None]) * stride_sn + block_ids[None, :] * stride_sk,
+            mask=available,
+            other=float("-inf"),
+        )
+        values = tl.where(values == values, values, float("-inf"))
     local_start = tl.maximum(valid_blocks - local_blocks, 0)
     is_local = available & (block_ids[None, :] >= local_start[:, None])
     values = tl.where(is_local, 1.0e29, values)
@@ -942,13 +953,14 @@ def minimax_m3_index_topk(
         # Bound the live FP32 score tile to 4096 elements. Wider rows retain
         # streaming selection rather than expanding local work without limit.
         row_tile = 8 if max_blocks <= 512 and topk <= 32 else 1
-        if (
+        load_full_pages = (
             os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
             and batch == num_heads == 1
             and total_q == max_query_len == 1024
-            and max_blocks == 128 and topk == 16
+            and max_blocks in (128, 512) and topk == 16
             and score.stride(1) == 1 and has_c200_topology(score.device)
-        ):
+        )
+        if load_full_pages and max_blocks == 128:
             row_tile = 16
         kernel = _prefill_topk_rows_enflame if row_tile > 1 else _prefill_topk_streaming_enflame
         kernel[(triton.cdiv(max_query_len, row_tile), batch, num_heads)](
@@ -968,7 +980,7 @@ def minimax_m3_index_topk(
             TOPK=topk,
             BLOCK_SIZE_N=triton.next_power_of_2(max_blocks) if row_tile > 1 else 64,
             SPARSE_BLOCK=SPARSE_BLOCK_SIZE,
-            **({"BLOCK_SIZE_Q": row_tile} if row_tile > 1 else {}),
+            **({"BLOCK_SIZE_Q": row_tile, "LOAD_FULL_PAGES": load_full_pages} if row_tile > 1 else {}),
             num_warps=1,
             num_stages=1,
         )
