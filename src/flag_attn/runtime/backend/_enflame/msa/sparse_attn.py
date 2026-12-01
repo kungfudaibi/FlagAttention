@@ -17,7 +17,7 @@ from flag_attn.minimax_sparse_attention.sparse_attn import (
     _KV_SCALE_NONE,
     _kv_scale_args,
 )
-from flag_attn.runtime.backend._enflame.utils import SPARSE_BLOCK_SIZE
+from flag_attn.runtime.backend._enflame.utils import SPARSE_BLOCK_SIZE, has_c200_topology
 
 
 _PREFILL_HALF_KV_MAX_BLOCK_SIZE_QH = 8
@@ -185,9 +185,15 @@ def _gqa_sparse_fwd_direct(
     USE_PACKED_K: tl.constexpr = False,
     EARLY_V_DMA: tl.constexpr = False,
     PRELOAD_PAGE_META: tl.constexpr = False,
+    BALANCE_TAIL: tl.constexpr = False,
 ):
     sm_scale_log2e = sm_scale * 1.4426950409
     pid_q = tl.program_id(0)
+    if BALANCE_TAIL:
+        # Move the final eight even work items to spare odd launch IDs.
+        if (pid_q >= 496) & ((pid_q & 1) == 0):
+            return
+        pid_q = tl.where(pid_q >= 512, pid_q - 17, pid_q)
     pid_kh = tl.program_id(1)
     pid_b = tl.program_id(2)
     q_start = tl.load(cu_seqlens_q + pid_b)
@@ -953,6 +959,17 @@ def minimax_m3_sparse_attn(
         else output
     )
 
+    balance_tail = (
+        use_packed_k
+        and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1"
+        and batch == num_kv_heads == 1
+        and total_q == max_query_len == 1024
+        and block_table.shape[1] == 128
+        and has_c200_topology(q.device)
+    )
+    if balance_tail:
+        grid = (528, num_kv_heads, batch)
+
     _gqa_sparse_fwd_direct[grid](
         q,
         kv_cache,
@@ -969,7 +986,7 @@ def minimax_m3_sparse_attn(
         gqa_group_size,
         head_dim,
         topk,
-        1,  # num_q_loop
+        2 if balance_tail else 1,  # num_q_loop
         sm_scale,
         q.stride(0),
         q.stride(1),
@@ -1013,6 +1030,7 @@ def minimax_m3_sparse_attn(
         USE_PACKED_K=use_packed_k,
         EARLY_V_DMA=early_v_dma,
         PRELOAD_PAGE_META=use_packed_k and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1",
+        BALANCE_TAIL=balance_tail,
     )
 
 
