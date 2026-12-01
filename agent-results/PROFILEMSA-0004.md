@@ -2,7 +2,7 @@
 
 - **日期**：2026-12-01
 - **开发起点**：`2882a861cdd4826d76d0ef2f7b98a8f644f8718b`（分支 `agent/enflame-profilemsa-0004`，无 remote，未 push / 未开 PR / 未 merge）
-- **提交链**：`2882a86..HEAD`，共 8 个提交，全在 `agent/enflame-profilemsa-0004` 上（`git log --oneline 2882a86..HEAD` 可列全）。其中**源码只有一个提交**（`1e6fa82`，唯一 hunk + harness），**正式 `--verify` / `--benchmark` 跑在 `943baa4`**（该提交同时含报告与全部 raw 证据），其余提交只涉及 `agent-results/`。
+- **提交链**：`2882a86..HEAD`，全在 `agent/enflame-profilemsa-0004` 上（`git log --oneline 2882a86..HEAD` 可列全；提交数会随文档修订增加，不在此写死）。其中**源码只有一个提交**（`1e6fa82`，唯一 hunk + harness），**正式 `--verify` / `--benchmark` 跑在 `943baa4`**（该提交同时含报告与全部 raw 证据），其余提交只涉及 `agent-results/`。
 - **检查适用性**：`src/.../sparse_attn.py` 仍是 `d9ff9789…`、`profilemsa-0004_check.py` 仍是 `415521fd…`，与 `943baa4` 逐字节相同（`git show 943baa4:<path> | sha256sum` 已核）；`git diff --stat 943baa4..HEAD` 只含 `agent-results/` 下的文档与日志。故该两条 PASS 对当前 HEAD 依然成立。
 - **工作区**：`.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1`
 - **设备**：仅 GCU 5（PCI `0000:83:00.0`，UUID `TS9B37120204`，SN `A0D5460520864`，`sip_count=24`，`multi_processor_count=2`，cpu affinity `128-255`），全程 `taskset -c 160-191`
