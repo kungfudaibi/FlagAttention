@@ -1005,6 +1005,35 @@ def test_c200_prefill_topk_strided_output(monkeypatch):
 
 
 @pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 128-page prefill TopK")
+def test_c200_topk_retains_exact_score_order(monkeypatch):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    device = torch.device(test_backend.device)
+    if not has_c200_topology(device):
+        pytest.skip("requires C200 topology")
+    q_len, pages, topk = 1024, 128, 16
+    rows = torch.arange(q_len)[:, None]
+    ids = torch.arange(pages)[None, :]
+    high_count = 15 + ((rows // 16) % 3)
+    high = torch.where(ids % 2 == 0, 4.0, torch.nextafter(torch.tensor(4.0), torch.tensor(5.0)))
+    scores = torch.where(ids < high_count, high, -4.0)
+    scores[64:80, 0:4] = torch.tensor([float("inf"), 1.0e30, 1.0e29, float("nan")])
+    scores[80:96, 3] = torch.nextafter(torch.tensor(1.0e29), torch.tensor(float("inf")))
+    # Each row has at least 16 visible pages; keep invisible pages below all valid scores.
+    prefix_len = pages * BLOCK - q_len
+    valid = ids <= (prefix_len + rows) // BLOCK
+    reference = torch.argsort(scores.nan_to_num(nan=-float("inf"), posinf=float("inf")).masked_fill(~valid, -float("inf")),
+                              dim=1, descending=True, stable=True)[:, :topk].int()
+    page_major = scores.T.contiguous().to(device).T.unsqueeze(0)
+    cu = torch.tensor([0, q_len], dtype=torch.int32, device=device)
+    prefix = torch.tensor([prefix_len], dtype=torch.int32, device=device)
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")
+    actual = minimax_m3_index_topk(page_major, cu, prefix, q_len, topk, 0, 0)
+    assert torch.equal(actual.cpu()[0], reference)
+
+
+@pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 shared-prefix prefill")
 def test_c200_batch_prefix_stops_at_first_mismatch(monkeypatch):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology

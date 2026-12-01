@@ -830,6 +830,34 @@ def _prefill_topk_streaming_enflame(
 
 
 @triton.jit
+def _prefill_topk_page_keys(values, available, block_ids, real_selected, q_valid):
+    # Seven low bits break score ties in favor of the lower logical page.
+    # Key zero is padding. Reserve the three highest score codes for +inf
+    # and the two exact priority scores assigned by the caller.
+    max_code: tl.constexpr = (1 << 25) - 1
+    window: tl.constexpr = max_code - 3
+    positive_inf = values == float("inf")
+    init_value = values == 1.0e30
+    local_value = values == 1.0e29
+    ordinary = available & ~(positive_inf | init_value | local_value)
+    # Canonicalize signed zero before mapping IEEE bits to unsigned order.
+    bits = tl.where(values == 0.0, 0.0, values).to(tl.uint32, bitcast=True)
+    ordered = tl.where((bits >> 31) != 0, ~bits, bits ^ 0x80000000).to(tl.uint32)
+    high = tl.max(tl.where(ordinary, ordered, 0).to(tl.uint32), axis=1)
+    low = tl.maximum(high, window - 1).to(tl.uint32) - (window - 1)
+    pool = available & (~ordinary | (ordered >= low[:, None]))
+    # Discard lower ordinary scores only when enough higher pages remain.
+    # Other finite scores at or above local priority require full comparison.
+    local_limit = tl.full((), 1.0e29, tl.float32).to(tl.uint32, bitcast=True) ^ 0x80000000
+    enough = tl.sum(pool.to(tl.int32), axis=1) >= real_selected
+    fits = tl.min((~q_valid | (enough & (high < local_limit))).to(tl.int32), axis=0) != 0
+    code = tl.where(init_value, max_code - 1, tl.where(local_value, max_code - 2, ordered - low[:, None] + 1))
+    code = tl.where(positive_inf, max_code, code).to(tl.uint32)
+    keys = (code << 7) | (127 - block_ids[None, :]).to(tl.uint32)
+    return fits, tl.where(pool, keys, 0).to(tl.uint32)
+
+
+@triton.jit
 def _prefill_topk_rows_enflame(
     score_ptr,
     output_ptr,
@@ -888,6 +916,17 @@ def _prefill_topk_rows_enflame(
     if BLOCK_STORE:
         slots = tl.arange(0, TOPK)
         output = tl.full((BLOCK_SIZE_Q, TOPK), -1, tl.int32)
+        tl.static_assert(BLOCK_SIZE_N == 128 and TOPK == 16)
+        fits, keys = _prefill_topk_page_keys(values, available, block_ids, real_selected, q_valid)
+        if fits:
+            for slot in tl.static_range(0, TOPK):
+                best = tl.max(keys, axis=1)
+                selected = 127 - (best & 127).to(tl.int32)
+                output = tl.where(slots[None, :] == slot, selected[:, None], output)
+                keys = tl.where(keys == best[:, None], 0, keys).to(tl.uint32)
+            dest = output_ptr + head_id * stride_oh + (q_start + query_ids[:, None]) * stride_on + slots[None, :] * stride_ok
+            tl.store(dest, tl.where(slots[None, :] < real_selected[:, None], output, -1), mask=q_valid[:, None])
+            return
     for slot in tl.static_range(0, TOPK):
         maximum = tl.max(values, axis=1)
         matching = available & (values == maximum[:, None])
