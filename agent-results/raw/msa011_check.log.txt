@@ -1,0 +1,156 @@
+[W1201 13:11:46.640931293 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+[gate] pci=0000:83:00.0 usage=0.0% foreign_pids=[]
+[env] {"timestamp_utc": "2026-12-01T13:11:47.569763+00:00", "git_head": "7fe1ff6e353c15be4ad5073b9b96ea240b684f01", "git_branch": "agent/enflame-profilemsa-0004", "git_dirty": false, "device_index": 5, "pci": "0000:83:00.0", "device_name": "GCU", "torch_gcu_current_device": 5, "stream": "<torch_gcu.Stream device=gcu:5 gcu_stream=0x0>", "torch": "2.10.0+cpu", "triton": "3.6.0", "python": "3.12.13", "props": {"total_memory_mb": 41846, "multi_processor_count": 2}, "cpu_affinity": [160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191], "env": {"PYTHONPATH": "/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src:/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1:/opt/flagtree", "TRITON_CACHE_DIR": null, "FLAG_ATTN_MSA_PACKED_K": null, "FLAG_ATTN_MSA_PHYS_PAGE": null}, "gate": {"usage_pct": 0.0, "foreign_pids": []}, "disk": "/dev/vdb        800G  445G  355G  56% /workspace"}
+INFO 12-01 13:11:47 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 13:11:47 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 13:11:47 [__init__.py:58] Loading plugin fl
+INFO 12-01 13:11:56 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 13:11:56 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 13:11:58 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 13:11:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 13:11:58] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 13:11:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 13:11:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 13:11:58 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 13:11:58 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 13:11:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 13:11:58] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[case] PREFILL_SHAPES[6] = (1, 1024, 16384, 1, 8) D=128 page=128 TopK=16
+[mapping] {"topk_shape": [1, 1024, 16], "topk_sha256": "361843aa1b536115b7ed4429d0c8605c9a16d9fbf8a6707074945a9db012f611", "block_table_sha256": "38947b677568a98393c38d66de472e2dced8c238056dace7933bae5b57013f2e", "slots": 16, "logical_ids_row0": [0, 119, 120, 65, 72, 30, 94, 53, 15, 51, 61, 55, 34, 69, 112, 97], "physical_ids_row0": [42, 92, 84, 61, 62, 82, 33, 28, 54, 90, 55, 19, 64, 3, 31, 18], "logical_ne_physical": "16384/16384", "block_table_is_identity": false, "distinct_logical_row0": 16, "distinct_physical_row0": 16, "topk_sha_matches_pristine": true, "block_table_matches_pristine": true}
+[launch/baseline] [{"kernel": "_gqa_sparse_common_prefix", "grid": [64, 1, 1], "USE_PACKED_K": null, "EARLY_V_DMA": null, "USE_PHYS_PAGE": false}, {"kernel": "_gqa_sparse_fwd_direct", "grid": [1024, 1, 1], "USE_PACKED_K": true, "EARLY_V_DMA": true, "USE_PHYS_PAGE": false}]
+[ir/baseline] {"_gqa_sparse_common_prefix": {"hash": "f77674466feca34977517b4f11e31f6d0c57d865cdf1cc2c744909fb91e07a89", "shared": 163840, "counts": {"memref.dma_start": 10, "memref.dma_wait": 38, "gcu.matmul": 4, "memref_ext.transpose_start": 3, "scf.for": 9, "memref.load": 7, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "convgen": ["tops_convgen_m128_n128_k128_bf16_fp32", "tops_convgen_m128_n128_k128_bias_bf16_fp32"], "llir_dte_calls": 40}, "_gqa_sparse_fwd_direct": {"hash": "7311613605f10725108922718497f4ad098ebc333ead7a337266a1a474e6ab20", "shared": 0, "counts": {"memref.dma_start": 9, "memref.dma_wait": 23, "gcu.matmul": 4, "memref_ext.transpose_start": 0, "scf.for": 3, "memref.load": 8, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "convgen": ["tops_convgen_m8_n128_k128_bf16_fp32", "tops_convgen_m8_n128_k128_bias_bf16_fp32"], "llir_dte_calls": 28}}
+[launch/candidate] [{"kernel": "_gqa_sparse_common_prefix", "grid": [64, 1, 1], "USE_PACKED_K": null, "EARLY_V_DMA": null, "USE_PHYS_PAGE": true}, {"kernel": "_gqa_sparse_fwd_direct", "grid": [1024, 1, 1], "USE_PACKED_K": true, "EARLY_V_DMA": true, "USE_PHYS_PAGE": true}]
+[ir/candidate] {"_gqa_sparse_common_prefix": {"hash": "79f83ad0161a318a5d055f6d2babd14c8429ba7fbead963f1dfa403147da238f", "shared": 163840, "counts": {"memref.dma_start": 10, "memref.dma_wait": 45, "gcu.matmul": 4, "memref_ext.transpose_start": 3, "scf.for": 11, "memref.load": 13, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "convgen": ["tops_convgen_m128_n128_k128_bf16_fp32", "tops_convgen_m128_n128_k128_bias_bf16_fp32"], "llir_dte_calls": 47}, "_gqa_sparse_fwd_direct": {"hash": "a34e63d40e249b40b8ee3f3669d31d97a4afd640dea84afe3366136bb2e390dc", "shared": 0, "counts": {"memref.dma_start": 9, "memref.dma_wait": 23, "gcu.matmul": 4, "memref_ext.transpose_start": 0, "scf.for": 3, "memref.load": 8, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "convgen": ["tops_convgen_m8_n128_k128_bf16_fp32", "tops_convgen_m8_n128_k128_bias_bf16_fp32"], "llir_dte_calls": 28}}
+[bitwise] {"max_abs": 0.0, "mean_abs": 0.0, "nonzero": 1048576, "numel": 1048576, "cosine": 0.9999178647994995, "all_finite": true}
+[route] {"route_ok": true, "baseline": {"kernel": "_gqa_sparse_fwd_direct", "grid": [1024, 1, 1], "USE_PACKED_K": true, "EARLY_V_DMA": true, "USE_PHYS_PAGE": false}, "candidate": {"kernel": "_gqa_sparse_fwd_direct", "grid": [1024, 1, 1], "USE_PACKED_K": true, "EARLY_V_DMA": true, "USE_PHYS_PAGE": true}}
+[resolver] {"shape": [1, 1024, 16], "dtype": "torch.int32", "equals_torch_gather": true, "row0_first8": [42, 92, 84, 61, 62, 82, 33, 28], "expected_first8": [42, 92, 84, 61, 62, 82, 33, 28], "slots_checked": 16384}
+[reference] {"baseline": {"max_abs": 0.00013391301035881042, "mean_abs": 2.124770799127873e-05, "nonzero": 4096, "numel": 4096, "cosine": 0.999997615814209}, "candidate": {"max_abs": 0.00013391301035881042, "mean_abs": 2.124770799127873e-05, "nonzero": 4096, "numel": 4096, "cosine": 0.999997615814209}}
+[mask r=0] q_abs=15360 future n=1023 changed=0 | control n=15361 changed=1024 -> ENFORCED
+[mask r=1] q_abs=15361 future n=1022 changed=0 | control n=15362 changed=1024 -> ENFORCED
+[mask r=512] q_abs=15872 future n=511 changed=0 | control n=15873 changed=1024 -> ENFORCED
+[mask r=1023] q_abs=16383 future n=0 changed=0 | control n=16384 changed=1024 -> ENFORCED
+[mask r=0] q_abs=15360 future n=1023 changed=0 | control n=15361 changed=1024 -> ENFORCED
+[mask r=1] q_abs=15361 future n=1022 changed=0 | control n=15362 changed=1024 -> ENFORCED
+[mask r=512] q_abs=15872 future n=511 changed=0 | control n=15873 changed=1024 -> ENFORCED
+[mask r=1023] q_abs=16383 future n=0 changed=0 | control n=16384 changed=1024 -> ENFORCED
+[mask] {"baseline": {"row0": {"q_abs": 15360, "future_positions": 1023, "future_changed": 0, "control_positions": 15361, "control_changed": 1024, "enforced": true}, "row1": {"q_abs": 15361, "future_positions": 1022, "future_changed": 0, "control_positions": 15362, "control_changed": 1024, "enforced": true}, "row512": {"q_abs": 15872, "future_positions": 511, "future_changed": 0, "control_positions": 15873, "control_changed": 1024, "enforced": true}, "row1023": {"q_abs": 16383, "future_positions": 0, "future_changed": 0, "control_positions": 16384, "control_changed": 1024, "enforced": true}}, "candidate": {"row0": {"q_abs": 15360, "future_positions": 1023, "future_changed": 0, "control_positions": 15361, "control_changed": 1024, "enforced": true}, "row1": {"q_abs": 15361, "future_positions": 1022, "future_changed": 0, "control_positions": 15362, "control_changed": 1024, "enforced": true}, "row512": {"q_abs": 15872, "future_positions": 511, "future_changed": 0, "control_positions": 15873, "control_changed": 1024, "enforced": true}, "row1023": {"q_abs": 16383, "future_positions": 0, "future_changed": 0, "control_positions": 16384, "control_changed": 1024, "enforced": true}}}
+[bypass] {"shape": [1, 512, 4096, 1, 8], "route": ["_gqa_sparse_fwd_grouped8"], "grouped8": true, "bitwise": {"max_abs": 0.0, "mean_abs": 0.0, "nonzero": 0, "numel": 524288, "cosine": 0.9999635219573975}, "sha256": "f684383fc6941ea7eada64ff7f64e7d8bc2af3c7ac9288a243b4e540f86797bb", "sha_matches_pristine": true, "ir_matches_pristine": true}
+[default-route] {"route": [{"kernel": "_gqa_sparse_common_prefix", "grid": [64, 1, 1], "USE_PACKED_K": null, "EARLY_V_DMA": null, "USE_PHYS_PAGE": false}, {"kernel": "_gqa_sparse_fwd_direct", "grid": [1024, 1, 1], "USE_PACKED_K": false, "EARLY_V_DMA": false, "USE_PHYS_PAGE": false}], "sha256": "4559539690ae255a79bef16fbdfdcba89d1ebaeb70642a02681e56528fd4a9cd", "sha_matches_pristine": true, "ir": {"hash": "0d06bab3ccaa07f6c3c269156c15316805abd47d2015fb46a0f1356619ef9d60", "shared": 65536, "counts": {"memref.dma_start": 9, "memref.dma_wait": 26, "gcu.matmul": 4, "memref_ext.transpose_start": 1, "scf.for": 3, "memref.load": 8, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "convgen": ["tops_convgen_m8_n128_k128_bf16_fp32", "tops_convgen_m8_n128_k128_bias_bf16_fp32"], "llir_dte_calls": 31}, "ir_matches_pristine": true}
+[packed-ir-vs-pristine] {"baseline": true, "candidate": true}
+[lowering] {"baseline": {"memref.dma_start": 9, "memref.dma_wait": 23, "gcu.matmul": 4, "memref_ext.transpose_start": 0, "scf.for": 3, "memref.load": 8, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "candidate": {"memref.dma_start": 9, "memref.dma_wait": 23, "gcu.matmul": 4, "memref_ext.transpose_start": 0, "scf.for": 3, "memref.load": 8, "ttir_tt_trans": 0, "ttir_tt_dot": 0}, "convgen_baseline": ["tops_convgen_m8_n128_k128_bf16_fp32", "tops_convgen_m8_n128_k128_bias_bf16_fp32"], "convgen_candidate": ["tops_convgen_m8_n128_k128_bf16_fp32", "tops_convgen_m8_n128_k128_bias_bf16_fp32"], "shared_baseline": 0, "shared_candidate": 0, "unchanged": true}
+[verify] PASS
+VERIFY_EXIT=0
+[W1201 13:12:09.549981931 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+[gate] pci=0000:83:00.0 usage=0.0% foreign_pids=[]
+[env] {"timestamp_utc": "2026-12-01T13:12:10.495433+00:00", "git_head": "7fe1ff6e353c15be4ad5073b9b96ea240b684f01", "git_branch": "agent/enflame-profilemsa-0004", "git_dirty": false, "device_index": 5, "pci": "0000:83:00.0", "device_name": "GCU", "torch_gcu_current_device": 5, "stream": "<torch_gcu.Stream device=gcu:5 gcu_stream=0x0>", "torch": "2.10.0+cpu", "triton": "3.6.0", "python": "3.12.13", "props": {"total_memory_mb": 41846, "multi_processor_count": 2}, "cpu_affinity": [160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191], "env": {"PYTHONPATH": "/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src:/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1:/opt/flagtree", "TRITON_CACHE_DIR": null, "FLAG_ATTN_MSA_PACKED_K": null, "FLAG_ATTN_MSA_PHYS_PAGE": null}, "gate": {"usage_pct": 0.0, "foreign_pids": []}, "disk": "/dev/vdb        800G  445G  355G  56% /workspace"}
+INFO 12-01 13:12:10 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 13:12:10 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 13:12:10 [__init__.py:58] Loading plugin fl
+INFO 12-01 13:12:17 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 13:12:17 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 13:12:18 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 13:12:18] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 13:12:18] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 13:12:18] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 13:12:19] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 13:12:19 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 13:12:19 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 13:12:19] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 13:12:19] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[case] PREFILL_SHAPES[6] = (1, 1024, 16384, 1, 8) D=128 page=128 TopK=16 seed=6
+[case-hashes] {"topk_sha256": "361843aa1b536115b7ed4429d0c8605c9a16d9fbf8a6707074945a9db012f611", "block_table_sha256": "38947b677568a98393c38d66de472e2dced8c238056dace7933bae5b57013f2e", "q_sha256": "635bb52604d80b00dfbda8d75251f780f9cbfff0cd5b721ad3434d992b1a3f10", "kv_sha256": "b7c5b6b12b074815089cade70b5fdacbcbd134c7d854c7b27291162c617b48b5"}
+[pre-check] {"max_abs": 0.0, "mean_abs": 0.0, "nonzero": 0, "numel": 1048576, "cosine": 0.9999178647994995, "finite": true}
+[sample] {"round": 0, "stage": "chain", "arm": "baseline", "ms": 5.305394172668457}
+[sample] {"round": 0, "stage": "chain", "arm": "candidate", "ms": 5.071365833282471}
+[sample] {"round": 0, "stage": "attn", "arm": "baseline", "ms": 3.727109909057617}
+[sample] {"round": 0, "stage": "attn", "arm": "candidate", "ms": 3.6412041187286377}
+[sample] {"round": 0, "stage": "score_topk", "arm": "baseline", "ms": 1.5470099449157715}
+[sample] {"round": 0, "stage": "score_topk", "arm": "candidate", "ms": 1.5445499420166016}
+[sample] {"round": 1, "stage": "chain", "arm": "candidate", "ms": 5.027115821838379}
+[sample] {"round": 1, "stage": "chain", "arm": "baseline", "ms": 5.106884002685547}
+[sample] {"round": 1, "stage": "attn", "arm": "candidate", "ms": 3.743220090866089}
+[sample] {"round": 1, "stage": "attn", "arm": "baseline", "ms": 3.6881699562072754}
+[sample] {"round": 1, "stage": "score_topk", "arm": "candidate", "ms": 1.5443700551986694}
+[sample] {"round": 1, "stage": "score_topk", "arm": "baseline", "ms": 1.536046028137207}
+[sample] {"round": 2, "stage": "chain", "arm": "baseline", "ms": 5.053483963012695}
+[sample] {"round": 2, "stage": "chain", "arm": "candidate", "ms": 5.044064044952393}
+[sample] {"round": 2, "stage": "attn", "arm": "baseline", "ms": 3.6782259941101074}
+[sample] {"round": 2, "stage": "attn", "arm": "candidate", "ms": 3.6229801177978516}
+[sample] {"round": 2, "stage": "score_topk", "arm": "baseline", "ms": 1.5566999912261963}
+[sample] {"round": 2, "stage": "score_topk", "arm": "candidate", "ms": 1.5475800037384033}
+[sample] {"round": 3, "stage": "chain", "arm": "candidate", "ms": 5.023186206817627}
+[sample] {"round": 3, "stage": "chain", "arm": "baseline", "ms": 5.069983959197998}
+[sample] {"round": 3, "stage": "attn", "arm": "candidate", "ms": 3.6447300910949707}
+[sample] {"round": 3, "stage": "attn", "arm": "baseline", "ms": 3.6711599826812744}
+[sample] {"round": 3, "stage": "score_topk", "arm": "candidate", "ms": 1.5539400577545166}
+[sample] {"round": 3, "stage": "score_topk", "arm": "baseline", "ms": 1.5417900085449219}
+[sample] {"round": 4, "stage": "chain", "arm": "baseline", "ms": 5.065800189971924}
+[sample] {"round": 4, "stage": "chain", "arm": "candidate", "ms": 5.052976131439209}
+[sample] {"round": 4, "stage": "attn", "arm": "baseline", "ms": 3.678705930709839}
+[sample] {"round": 4, "stage": "attn", "arm": "candidate", "ms": 3.628649950027466}
+[sample] {"round": 4, "stage": "score_topk", "arm": "baseline", "ms": 1.570289969444275}
+[sample] {"round": 4, "stage": "score_topk", "arm": "candidate", "ms": 1.5420900583267212}
+[sample] {"round": 5, "stage": "chain", "arm": "candidate", "ms": 5.01910400390625}
+[sample] {"round": 5, "stage": "chain", "arm": "baseline", "ms": 5.067689895629883}
+[sample] {"round": 5, "stage": "attn", "arm": "candidate", "ms": 3.633373975753784}
+[sample] {"round": 5, "stage": "attn", "arm": "baseline", "ms": 3.672045946121216}
+[sample] {"round": 5, "stage": "score_topk", "arm": "candidate", "ms": 1.5494999885559082}
+[sample] {"round": 5, "stage": "score_topk", "arm": "baseline", "ms": 1.5335700511932373}
+[sample] {"round": 6, "stage": "chain", "arm": "baseline", "ms": 5.055943965911865}
+[sample] {"round": 6, "stage": "chain", "arm": "candidate", "ms": 5.04371976852417}
+[sample] {"round": 6, "stage": "attn", "arm": "baseline", "ms": 3.667095899581909}
+[sample] {"round": 6, "stage": "attn", "arm": "candidate", "ms": 3.6247940063476562}
+[sample] {"round": 6, "stage": "score_topk", "arm": "baseline", "ms": 1.550879955291748}
+[sample] {"round": 6, "stage": "score_topk", "arm": "candidate", "ms": 1.5346039533615112}
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/msa011_physical_pages.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/proc/975572/stat' mode='r' encoding='UTF-8'>
+  cur = int(open(f"/proc/{cur}/stat").read().rsplit(")", 1)[1].split()[1])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/msa011_physical_pages.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/proc/974653/stat' mode='r' encoding='UTF-8'>
+  cur = int(open(f"/proc/{cur}/stat").read().rsplit(")", 1)[1].split()[1])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/msa011_physical_pages.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/proc/974539/stat' mode='r' encoding='UTF-8'>
+  cur = int(open(f"/proc/{cur}/stat").read().rsplit(")", 1)[1].split()[1])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/msa011_physical_pages.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/proc/974527/stat' mode='r' encoding='UTF-8'>
+  cur = int(open(f"/proc/{cur}/stat").read().rsplit(")", 1)[1].split()[1])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/msa011_physical_pages.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/proc/55/stat' mode='r' encoding='UTF-8'>
+  cur = int(open(f"/proc/{cur}/stat").read().rsplit(")", 1)[1].split()[1])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[summary] {"chain": {"baseline": [5.305394172668457, 5.106884002685547, 5.053483963012695, 5.069983959197998, 5.065800189971924, 5.067689895629883, 5.055943965911865], "candidate": [5.071365833282471, 5.027115821838379, 5.044064044952393, 5.023186206817627, 5.052976131439209, 5.01910400390625, 5.04371976852417], "median_baseline": 5.067689895629883, "median_candidate": 5.04371976852417, "delta_ms": -0.02397012710571289, "speedup": 1.004752470043102, "candidate_faster_rounds": 7, "rounds": 7}, "attn": {"baseline": [3.727109909057617, 3.6881699562072754, 3.6782259941101074, 3.6711599826812744, 3.678705930709839, 3.672045946121216, 3.667095899581909], "candidate": [3.6412041187286377, 3.743220090866089, 3.6229801177978516, 3.6447300910949707, 3.628649950027466, 3.633373975753784, 3.6247940063476562], "median_baseline": 3.6782259941101074, "median_candidate": 3.633373975753784, "delta_ms": -0.04485201835632324, "speedup": 1.0123444541232556, "candidate_faster_rounds": 6, "rounds": 7}, "score_topk": {"baseline": [1.5470099449157715, 1.536046028137207, 1.5566999912261963, 1.5417900085449219, 1.570289969444275, 1.5335700511932373, 1.550879955291748], "candidate": [1.5445499420166016, 1.5443700551986694, 1.5475800037384033, 1.5539400577545166, 1.5420900583267212, 1.5494999885559082, 1.5346039533615112], "median_baseline": 1.5470099449157715, "median_candidate": 1.5445499420166016, "delta_ms": -0.002460002899169922, "speedup": 1.0015926988388333, "candidate_faster_rounds": 4, "rounds": 7}}
+[kernel-spans] {"_gqa_sparse_common_prefix": {"median_baseline": 0.31812000274658203, "median_candidate": 0.3718799948692322, "delta_ms": 0.053759992122650146, "samples_baseline": [0.3712800145149231, 0.31711599230766296, 0.31773000955581665, 0.31831398606300354, 0.317984014749527, 0.31815001368522644, 0.3182559907436371, 0.3180600106716156, 0.31812000274658203, 0.3180899918079376, 0.31836000084877014, 0.31812000274658203], "samples_candidate": [0.4238260090351105, 0.37202998995780945, 0.3715499937534332, 0.37249600887298584, 0.37334999442100525, 0.37117600440979004, 0.3725999891757965, 0.3717299997806549, 0.37123599648475647, 0.3714599907398224, 0.37136998772621155, 0.37210598587989807]}, "_gqa_sparse_fwd_direct": {"median_baseline": 3.194332003593445, "median_candidate": 3.1063719987869263, "delta_ms": -0.08796000480651855, "samples_baseline": [3.1946399211883545, 3.202214002609253, 3.1872739791870117, 3.18682599067688, 3.1945040225982666, 3.2009100914001465, 3.191849946975708, 3.194159984588623, 3.2036259174346924, 3.19840407371521, 3.186660051345825, 3.1829540729522705], "samples_candidate": [3.1103858947753906, 3.1100099086761475, 3.095505952835083, 3.0931060314178467, 3.111855983734131, 3.120584011077881, 3.102734088897705, 3.0987300872802734, 3.112544059753418, 3.1208701133728027, 3.10152006149292, 3.1003661155700684]}}
+[span] _gqa_sparse_common_prefix: baseline 0.3181 ms | candidate 0.3719 ms | delta +0.0538 ms
+[span] _gqa_sparse_fwd_direct: baseline 3.1943 ms | candidate 3.1064 ms | delta -0.0880 ms
+[result] chain: baseline 5.0677 ms | candidate 5.0437 ms | delta -0.0240 ms | 1.0048x | candidate faster in 7/7 rounds
+[result] attn: baseline 3.6782 ms | candidate 3.6334 ms | delta -0.0449 ms | 1.0123x | candidate faster in 6/7 rounds
+[result] score_topk: baseline 1.5470 ms | candidate 1.5445 ms | delta -0.0025 ms | 1.0016x | candidate faster in 4/7 rounds
+[span-result] _gqa_sparse_common_prefix: +0.0538 ms
+[span-result] _gqa_sparse_fwd_direct: -0.0880 ms
+[verdict] chain candidate wins
+[post-gate] {"pci": "0000:83:00.0", "usage_pct": 0.0, "foreign_pids": []}
+[benchmark] PASS
+BENCH_EXIT=0

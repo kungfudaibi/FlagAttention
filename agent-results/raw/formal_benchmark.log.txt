@@ -1,0 +1,756 @@
+[W1201 12:41:08.061857131 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:41:09 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:41:09 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:41:09 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:41:13 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:41:14 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:41:15 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:41:15] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:41:15] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:41:15] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:41:15] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:41:15 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:41:15 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:41:15] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:41:15] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r1-A1 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6963       0.4364       0.5126
+[arm-done] label=r1-A1 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:41:27.744751225 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:41:28 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:41:28 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:41:28 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:41:33 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:41:33 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:41:34 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:41:34] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:41:34] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:41:35] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:41:35] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:41:35 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:41:35 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:41:35] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:41:35] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r1-B2 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+warning: the GCU toolkit in /opt/triton_gcu/bin does not support enable_i64, dropping it from --convert-gpu-to-gcu. Kernels that rely on 64-bit integer handling may be miscompiled; set TRITON_GCU_ENABLE_I64=1 to send the option anyway.
+
+
+          1x4096x16x96         0.6441       0.4403       0.4087
+[arm-done] label=r1-B2 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:41:51.067166506 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:41:52 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:41:52 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:41:52 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:41:56 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:41:57 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:41:58 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:41:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:41:58] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:41:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:41:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:41:58 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:41:58 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:41:58] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:41:58] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r1-B3 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6592       0.4505       0.4061
+[arm-done] label=r1-B3 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:42:12.281029991 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:42:13 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:42:13 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:42:13 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:42:17 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:42:18 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:42:19 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:42:19] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:42:19] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:42:19] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:42:19] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:42:19 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:42:19 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:42:19] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:42:19] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r1-A4 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6880       0.4351       0.5266
+[arm-done] label=r1-A4 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:42:33.458694110 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:42:34 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:42:34 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:42:34 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:42:38 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:42:39 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:42:40 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:42:40] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:42:40] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:42:40] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:42:40] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:42:40 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:42:40 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:42:41] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:42:41] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r2-B1 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6255       0.4259       0.4083
+[arm-done] label=r2-B1 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:42:53.409992833 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:42:54 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:42:54 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:42:54 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:42:58 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:42:59 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:43:00 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:43:00] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:43:00] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:43:00] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:43:00] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:43:00 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:43:00 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:43:01] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:43:01] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r2-A2 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.7326       0.4658       0.5310
+[arm-done] label=r2-A2 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:43:14.419357612 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:43:15 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:43:15 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:43:15 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:43:19 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:43:20 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:43:21 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:43:21] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:43:21] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:43:21] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:43:21] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:43:21 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:43:21 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:43:21] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:43:21] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r2-A3 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6902       0.4361       0.5248
+[arm-done] label=r2-A3 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:43:35.603689230 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:43:36 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:43:36 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:43:36 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:43:40 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:43:41 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:43:42 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:43:42] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:43:42] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:43:42] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:43:42] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:43:42 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:43:42 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:43:43] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:43:43] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r2-B4 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6597       0.4271       0.4309
+[arm-done] label=r2-B4 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:43:56.554256209 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:43:57 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:43:57 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:43:57 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:44:01 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:44:02 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:44:03 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:44:03] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:44:03] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:44:03] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:44:03] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:44:03 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:44:03 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:44:04] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:44:04] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r3-A1 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.7031       0.4376       0.5382
+[arm-done] label=r3-A1 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:44:17.149741314 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:44:18 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:44:18 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:44:18 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:44:22 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:44:23 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:44:24 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:44:24] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:44:24] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:44:24] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:44:24] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:44:24 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:44:24 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:44:24] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:44:24] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r3-B2 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6153       0.4382       0.4017
+[arm-done] label=r3-B2 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:44:37.415834796 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:44:38 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:44:38 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:44:38 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:44:42 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:44:43 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:44:44 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:44:44] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:44:44] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:44:44] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:44:44] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:44:44 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:44:44 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:44:44] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:44:44] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r3-B3 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6414       0.4194       0.3914
+[arm-done] label=r3-B3 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:44:57.524868766 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:44:58 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:44:58 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:44:58 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:45:02 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:45:03 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:45:04 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:45:04] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:45:04] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:45:04] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:45:04] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:45:04 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:45:04 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:45:05] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:45:05] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r3-A4 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6863       0.4267       0.4986
+[arm-done] label=r3-A4 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:45:18.731316268 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:45:19 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:45:19 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:45:19 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:45:24 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:45:24 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:45:26 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:45:26] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:45:26] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:45:26] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:45:26] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:45:26 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:45:26 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:45:26] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:45:26] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r4-B1 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6520       0.4490       0.4172
+[arm-done] label=r4-B1 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:45:39.830707822 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:45:40 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:45:40 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:45:40 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:45:45 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:45:45 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:45:47 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:45:47] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:45:47] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:45:47] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:45:47] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:45:47 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:45:47 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:45:47] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:45:47] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r4-A2 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6777       0.4222       0.5238
+[arm-done] label=r4-A2 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:46:00.668427698 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:46:01 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:46:01 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:46:01 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:46:06 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:46:06 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:46:07 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:46:07] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:46:07] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:46:07] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:46:08] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:46:08 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:46:08 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:46:08] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:46:08] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r4-A3 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6782       0.4214       0.5157
+[arm-done] label=r4-A3 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': None, 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[W1201 12:46:21.274126910 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+/flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+    *************************************************************************************************************
+    The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+    The backend in torch.distributed.init_process_group set to eccl now..
+    The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+    The device parameters have been replaced with gcu in the function below:
+    torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+    *************************************************************************************************************
+    
+  warnings.warn(msg, ImportWarning)
+INFO 12-01 12:46:22 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 12-01 12:46:22 [__init__.py:46] - fl -> vllm_fl:register
+INFO 12-01 12:46:22 [__init__.py:58] Loading plugin fl
+INFO 12-01 12:46:26 [__init__.py:237] Platform plugin fl is activated
+WARNING 12-01 12:46:27 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+/flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+WARNING 12-01 12:46:28 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:46:28] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.chunk_delta_h] Patched chunk_gated_delta_rule_fwd_h for GCU (grid.x <= 65535, grid.y <= 255)
+[2026-12-01 12:46:28] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+[2026-12-01 12:46:28] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.slot_mapping] Patched BlockTable.compute_slot_mapping for GCU (on-device int32; avoids int64 Triton kernel).
+[2026-12-01 12:46:28] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.flash_attn_backend] GCU: enabled native FLASH_ATTN backend (FA2; vendor flash_attn_varlen_func + flag_gems reshape_and_cache_flash)
+WARNING 12-01 12:46:28 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 12-01 12:46:28 [interface.py:358] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+[2026-12-01 12:46:28] [INFO] [vllm_fl.dispatch.backends.vendor.gcu.impl.bilinear_pos_embed] Patched Qwen3-VL bilinear pos embed for GCU (grid.x <= 65535)
+[2026-12-01 12:46:28] [WARNING] [vllm_fl.dispatch.backends.vendor.gcu.impl.fused_recurrent_packed_decode] Failed to patch fused_recurrent_gated_delta_rule_packed_decode for GCU: No module named 'vllm.model_executor.layers.mamba.gdn_linear_attn'
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:97: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/bench_72a2e4f.py'>
+  f"bench_sha256={hashlib.sha256(open(BENCH, 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/agent-results/raw/formal_bench.py:98: ResourceWarning: unclosed file <_io.BufferedReader name='/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'>
+  f"source_sha256={hashlib.sha256(open(os.path.join(REPO, 'src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py'), 'rb').read()).hexdigest()} "
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[arm] label=r4-B4 mode=decode shape=1,4096,16,96 device=5 pci=0000:83:00.0 uuid=TS9B37120204 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} warmup=200 rep=300 return_mode=median bench_sha256=8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7 source_sha256=d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb git_head=06c7427a16aa96105d436af8de8ee64ad3db0045 git_dirty=False
+[device] efsmi=5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204 usage=['0.0 %'] torch=2.10.0+cpu triton=3.6.0 py=3.12.13
+[device] GCU capability=3.0
+[baseline] vLLM skipped (--no-vllm)
+
+MiniMax M3 paged sparse attention (decode qlen=1)
+dtype=bf16, topk=16, init/local=1/2, pages=random, seed=0, warmup=200ms, rep=300ms
+Timing: eager execution with CUDA events
+vLLM baseline: unavailable; FlagAttn only
+---------------------------------------------------------------
+     Shape [B,S,KVH,H]   FlagAttn(ms)   IdxDec(ms)  AttnDec(ms)
+---------------------------------------------------------------
+          1x4096x16x96         0.6324       0.4267       0.3982
+[arm-done] label=r4-B4 env={'FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET': '1', 'FLAG_ATTN_MSA_DECODE_HEAD_TILE': None, 'FLAG_ATTN_MSA_DECODE_EXPERIMENT': None, 'FLAG_ATTN_MSA_PACKED_K': None, 'FLAG_ATTN_MSA_PHYS_PAGE': None, 'FLAG_ATTN_MSA_EARLY_V_DMA': None, 'TRITON_CACHE_DIR': '/tmp/profilemsa-0004-triton'} usage=['0.0 %']
+[run-done] rounds=4
