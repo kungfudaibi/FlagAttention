@@ -849,6 +849,7 @@ def _prefill_topk_rows_enflame(
     SPARSE_BLOCK: tl.constexpr,
     BLOCK_SIZE_Q: tl.constexpr,
     LOAD_FULL_PAGES: tl.constexpr = False,
+    BLOCK_STORE: tl.constexpr = False,
 ):
     """Keep a bounded multi-row score tile live across TopK reductions."""
     request_id = tl.program_id(1)
@@ -884,17 +885,26 @@ def _prefill_topk_rows_enflame(
     values = tl.where(is_local, 1.0e29, values)
     is_init = available & (block_ids[None, :] < init_blocks) & (values < 1.0e29)
     values = tl.where(is_init, 1.0e30, values)
+    if BLOCK_STORE:
+        slots = tl.arange(0, TOPK)
+        output = tl.full((BLOCK_SIZE_Q, TOPK), -1, tl.int32)
     for slot in tl.static_range(0, TOPK):
         maximum = tl.max(values, axis=1)
         matching = available & (values == maximum[:, None])
         selected = -tl.max(tl.where(matching, -block_ids[None, :], -BLOCK_SIZE_N), axis=1)
-        tl.store(
-            output_ptr + head_id * stride_oh + (q_start + query_ids) * stride_on + slot * stride_ok,
-            tl.where(slot < real_selected, selected, -1),
-            mask=q_valid,
-        )
+        if BLOCK_STORE:
+            output = tl.where(slots[None, :] == slot, selected[:, None], output)
+        else:
+            tl.store(
+                output_ptr + head_id * stride_oh + (q_start + query_ids) * stride_on + slot * stride_ok,
+                tl.where(slot < real_selected, selected, -1),
+                mask=q_valid,
+            )
         available = available & (block_ids[None, :] != selected[:, None])
         values = tl.where(available, values, float("-inf"))
+    if BLOCK_STORE:
+        dest = output_ptr + head_id * stride_oh + (q_start + query_ids[:, None]) * stride_on + slots[None, :] * stride_ok
+        tl.store(dest, tl.where(slots[None, :] < real_selected[:, None], output, -1), mask=q_valid[:, None])
 
 
 @torch.no_grad()
@@ -981,7 +991,16 @@ def minimax_m3_index_topk(
             TOPK=topk,
             BLOCK_SIZE_N=triton.next_power_of_2(max_blocks) if row_tile > 1 else 64,
             SPARSE_BLOCK=SPARSE_BLOCK_SIZE,
-            **({"BLOCK_SIZE_Q": row_tile, "LOAD_FULL_PAGES": load_full_pages} if row_tile > 1 else {}),
+            **(
+                {
+                    "BLOCK_SIZE_Q": row_tile,
+                    "LOAD_FULL_PAGES": load_full_pages,
+                    # Caller-provided output may have arbitrary strides and alignment.
+                    "BLOCK_STORE": load_full_pages and max_blocks == 128 and out is None,
+                }
+                if row_tile > 1
+                else {}
+            ),
             num_warps=1,
             num_stages=1,
         )

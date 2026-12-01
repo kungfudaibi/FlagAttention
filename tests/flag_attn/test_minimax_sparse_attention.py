@@ -978,6 +978,33 @@ def test_c200_topk_masks_loaded_future_pages(monkeypatch, q_len, pages, start):
 
 
 @pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 prefill TopK output layout")
+def test_c200_prefill_topk_strided_output(monkeypatch):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    device = torch.device(test_backend.device)
+    if not has_c200_topology(device):
+        pytest.skip("requires C200 topology")
+    q_len, pages, topk = 1024, 128, 16
+    scores = torch.randn((pages, q_len), generator=torch.Generator().manual_seed(17)).to(device).T.unsqueeze(0)
+    cu_q = torch.tensor([0, q_len], dtype=torch.int32, device=device)
+    prefix = torch.tensor([0], dtype=torch.int32, device=device)
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "0")
+    expected = minimax_m3_index_topk(scores, cu_q, prefix, q_len, topk, 1, 2)
+
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")
+    allocated = minimax_m3_index_topk(scores, cu_q, prefix, q_len, topk, 1, 2)
+    assert torch.equal(allocated, expected)
+    backing = torch.full((1, q_len + 2, 37), -99, dtype=torch.int32, device=device)
+    view = backing[:, 1:-1, 2:34:2]
+    result = minimax_m3_index_topk(scores, cu_q, prefix, q_len, topk, 1, 2, out=view)
+    assert result.data_ptr() == view.data_ptr()
+    expected_backing = torch.full_like(backing, -99)
+    expected_backing[:, 1:-1, 2:34:2] = expected
+    assert torch.equal(backing, expected_backing)
+
+
+@pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 shared-prefix prefill")
 def test_c200_batch_prefix_stops_at_first_mismatch(monkeypatch):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology
