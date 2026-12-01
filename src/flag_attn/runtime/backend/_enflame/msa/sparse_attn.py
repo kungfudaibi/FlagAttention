@@ -147,6 +147,10 @@ def _gqa_sparse_common_prefix(
                 # A full query group can use every token up to its earliest causal limit.
                 last_visible = tl.minimum(seq_len - 1, prefix_len + local)
                 full_page = (local + GQ <= length) & (first * 128 + 127 <= last_visible)
+                # All heads are active. Compare each token against its row's limit within the page.
+                valid = (local + rows[:, None] // BH < length) & (
+                    on[None, :] <= (tl.minimum(seq_len - 1, prefix_len + local + rows // BH) - first * 128)[:, None]
+                )
             if full_page:
                 updated = tl.maximum(m, tl.max(scores, axis=1))
                 safe = tl.where(updated > float("-inf"), updated, 0.0)
