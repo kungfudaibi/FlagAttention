@@ -941,7 +941,7 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, q_len, capacity, seq_len
                                data.sm_scale, out)
         outputs.append(out)
         selections.append(topk)
-    assert launches == [(528 * (q_len // 1024), 1, 1)]
+    assert launches == [(528 if q_len == 1024 else q_len // 2, 1, 1)]
     assert torch.equal(selections[0], selections[1])
     assert torch.isfinite(outputs[1]).all()
     assert torch.equal(outputs[0].view(torch.int16), outputs[1].view(torch.int16))

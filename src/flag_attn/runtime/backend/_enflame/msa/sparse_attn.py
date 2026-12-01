@@ -976,7 +976,7 @@ def minimax_m3_sparse_attn(
             direct = _c200_paired_prefill_direct
             compiler_options = {
                 "paired_sparse_prefill": True,
-                "TILED_PAIRS": max_query_len > 1024,
+                "LINEAR_PAIRS": max_query_len > 1024,
                 # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
                 "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
             }
@@ -1038,7 +1038,7 @@ def minimax_m3_sparse_attn(
     )
 
     if balance_tail:
-        grid = (528 * (max_query_len // 1024), num_kv_heads, batch)
+        grid = (528 if max_query_len == 1024 else max_query_len // 2, num_kv_heads, batch)
     direct[grid](
         q,
         kv_cache,
