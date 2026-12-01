@@ -2,13 +2,7 @@
 
 - **日期**：2026-12-01
 - **开发起点**：`2882a861cdd4826d76d0ef2f7b98a8f644f8718b`（分支 `agent/enflame-profilemsa-0004`，无 remote，未 push / 未开 PR / 未 merge）
-- **提交链**（`2882a86..HEAD`，全部在 `agent/enflame-profilemsa-0004` 上）：
-  - `1e6fa82` 源码（唯一 hunk）+ harness
-  - `06c7427` 原入口 `--shape` 调用修正
-  - `7fe1ff6` 16 进程正式日志 + 0003 来源重跑驱动
-  - `943baa4` 报告 + 全部 raw 证据 ← **正式 `--verify` / `--benchmark` 跑在此 SHA**
-  - `8647555` 配置命令复跑日志；`5842902` 报告勘误；`298ecb1` 检查适用性说明
-  - 其后只有报告文字修订（不再触碰 `src/` 与 harness）
+- **提交链**：`2882a86..HEAD`，共 8 个提交，全在 `agent/enflame-profilemsa-0004` 上（`git log --oneline 2882a86..HEAD` 可列全）。其中**源码只有一个提交**（`1e6fa82`，唯一 hunk + harness），**正式 `--verify` / `--benchmark` 跑在 `943baa4`**（该提交同时含报告与全部 raw 证据），其余提交只涉及 `agent-results/`。
 - **检查适用性**：`src/.../sparse_attn.py` 仍是 `d9ff9789…`、`profilemsa-0004_check.py` 仍是 `415521fd…`，与 `943baa4` 逐字节相同（`git show 943baa4:<path> | sha256sum` 已核）；`git diff --stat 943baa4..HEAD` 只含 `agent-results/` 下的文档与日志。故该两条 PASS 对当前 HEAD 依然成立。
 - **工作区**：`.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1`
 - **设备**：仅 GCU 5（PCI `0000:83:00.0`，UUID `TS9B37120204`，SN `A0D5460520864`，`sip_count=24`，`multi_processor_count=2`，cpu affinity `128-255`），全程 `taskset -c 160-191`
@@ -482,7 +476,7 @@ PR #18 记录 BI-V150 上 decode `1x4096x16x96` 全链 **0.0621 ms**、prefill `
 ### 12.1 可下的结论
 
 1. **H1 成立**：把 `BLOCK_SIZE_H` 固定回 16、其余不变，direct 路径仍是 0.20017 ms，落在预注册带内，且比 nomerge2 快 0.03095 ms。**候选收益的主项是消掉第二块 split-K 的在线重归一化，不是 H16→H8。**
-2. **H16→H8 是真实的次要项**：+0.00997 ms（5.24%），方向稳定（两轮独立复现）、逐位相同（不动数值）。它值得保留，但不能解释 22% 的收益。
+2. **H16→H8 是真实的次要项**：+0.00997 ms（5.24%），方向稳定（三次独立复现，5.22%–6.44%）、逐位相同（不动数值）。它值得保留，但不能解释 22% 的收益。
 3. **数值无回归**：`cand_h8` / `cand_h16` / `chunk1_merge` 三者输出**逐位相同**，FP64 误差 `1.488e-4`（门限 `2.079e-2`），各自重跑逐位可复现。
 4. **默认行为未变**：候选与 H1 开关都是 opt-in；`--verify` 的 `[dispatch-offscope]` 证明开关不进入出厂 `topk<=4` 路径；prefill 派发未受影响。
 5. **合并 #2 原入口**：干净 SHA `06c7427` 上 16 进程 ABBA，全链 0.68910 → 0.64275 ms（−6.73%），8/8 配对、4/4 轮一致；与 0003 正式轮的 `0.6888 → 0.6413` 独立吻合。
