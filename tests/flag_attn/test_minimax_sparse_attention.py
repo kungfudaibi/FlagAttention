@@ -887,8 +887,8 @@ def test_prefill_bf16_non_pow2_head_dim(head_dim: int, group_size: int) -> None:
 
 @pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 paired prefill")
-@pytest.mark.parametrize("seq_len", [16321, 2049])
-def test_c200_paired_prefill_partial_pages(monkeypatch, seq_len):
+@pytest.mark.parametrize(("capacity", "seq_len"), [(16384, 16321), (16384, 2049), (65536, 65501)])
+def test_c200_paired_prefill_partial_pages(monkeypatch, capacity, seq_len):
     from triton.backends.enflame.compiler import GCUOptions
 
     from flag_attn.runtime.backend._enflame.msa import paired_direct
@@ -899,7 +899,7 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, seq_len):
     if not has_c200_topology(torch.device(test_backend.device)):
         pytest.skip("requires C200 topology")
 
-    q_len, capacity = 1024, 16384
+    q_len = 1024
     data = make_data((capacity,), 1, 8, decode=False, prefix_lens=(capacity - q_len,))
     data.seq_lens.fill_(seq_len)
     data.prefix_lens.fill_(seq_len - q_len)

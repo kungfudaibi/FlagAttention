@@ -959,27 +959,29 @@ def minimax_m3_sparse_attn(
         else output
     )
 
-    balance_tail = (
+    eligible_tail_shape = (
         use_packed_k
         and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1"
         and batch == num_kv_heads == 1
         and total_q == max_query_len == 1024
-        and block_table.shape[1] == 128
+        and block_table.shape[1] in (128, 512)
         and has_c200_topology(q.device)
     )
-    if balance_tail:
-        grid = (528, num_kv_heads, batch)
+    balance_tail = eligible_tail_shape and block_table.shape[1] == 128
 
     direct = _gqa_sparse_fwd_direct
     compiler_options = {}
-    if balance_tail and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+    if eligible_tail_shape and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
         from triton.backends.enflame.compiler import GCUOptions
 
         if "paired_sparse_prefill" in GCUOptions.__dataclass_fields__:
             from .paired_direct import _c200_paired_prefill_direct
 
+            balance_tail = True
             direct = _c200_paired_prefill_direct
             compiler_options = {"paired_sparse_prefill": True}
+    if balance_tail:
+        grid = (528, num_kv_heads, batch)
     direct[grid](
         q,
         kv_cache,

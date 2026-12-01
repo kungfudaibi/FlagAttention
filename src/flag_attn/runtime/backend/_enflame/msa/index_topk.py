@@ -67,7 +67,10 @@ def minimax_m3_index_score(
         page_major
         and batch == num_idx_heads == 1
         and total_q == max_query_len == 1024
-        and max_block == 128
+        and (
+            max_block == 128
+            or (max_block == 512 and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1")
+        )
         and head_dim == 128
         and idx_q.dtype == index_kv_cache.dtype == torch.bfloat16
         and has_c200_topology(idx_q.device)
