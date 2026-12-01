@@ -17,7 +17,7 @@ from flag_attn.minimax_sparse_attention.sparse_attn import (
     _KV_SCALE_NONE,
     _kv_scale_args,
 )
-from flag_attn.runtime.backend._enflame.utils import SPARSE_BLOCK_SIZE, has_c200_topology
+from flag_attn.runtime.backend._enflame.utils import C200_PAIRED_PREFILL_SHAPES, SPARSE_BLOCK_SIZE, has_c200_topology
 
 
 _PREFILL_HALF_KV_MAX_BLOCK_SIZE_QH = 8
@@ -958,11 +958,11 @@ def minimax_m3_sparse_attn(
         use_packed_k
         and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1"
         and batch == num_kv_heads == 1
-        and total_q == max_query_len == 1024
-        and block_table.shape[1] in (128, 512)
+        and total_q == max_query_len
+        and (max_query_len, block_table.shape[1]) in C200_PAIRED_PREFILL_SHAPES
         and has_c200_topology(q.device)
     )
-    balance_tail = eligible_tail_shape and block_table.shape[1] == 128
+    balance_tail = eligible_tail_shape and (max_query_len, block_table.shape[1]) == (1024, 128)
 
     direct = _gqa_sparse_fwd_direct
     compiler_options = {}
@@ -976,13 +976,14 @@ def minimax_m3_sparse_attn(
             direct = _c200_paired_prefill_direct
             compiler_options = {
                 "paired_sparse_prefill": True,
+                "TILED_PAIRS": max_query_len > 1024,
                 # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
                 "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
             }
     check_four_slots = (
         os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
-        and batch == num_kv_heads == 1 and total_q == max_query_len == 1024
-        and block_table.shape[1] in (128, 512) and topk == 16
+        and batch == num_kv_heads == 1 and total_q == max_query_len
+        and (max_query_len, block_table.shape[1]) in C200_PAIRED_PREFILL_SHAPES and topk == 16
         and gqa_group_size == 8 and q.dtype == torch.bfloat16
         and has_c200_topology(q.device)
     )
@@ -1037,7 +1038,7 @@ def minimax_m3_sparse_attn(
     )
 
     if balance_tail:
-        grid = (528, num_kv_heads, batch)
+        grid = (528 * (max_query_len // 1024), num_kv_heads, batch)
     direct[grid](
         q,
         kv_cache,

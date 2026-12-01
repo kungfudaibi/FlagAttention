@@ -125,14 +125,19 @@ def _c200_paired_prefill_direct(
     BALANCE_TAIL: tl.constexpr = False,
     PACK_PAGE_IDS: tl.constexpr = False,
     PREMAPPED_IDS: tl.constexpr = False,
+    TILED_PAIRS: tl.constexpr = False,
 ):
     # Each program advances two queries, with a runtime residual page count per query.
     launch_id = tl.program_id(0)
+    tile_start = 0
+    if TILED_PAIRS:
+        tile_start = (launch_id // 528) * 1024
+        launch_id = launch_id % 528
     extra = launch_id >= 512
     odd = (launch_id & 1) != 0
     if not ((launch_id < 496) | odd):
         return
-    pair = 2 * tl.where(extra, launch_id - 17, launch_id)
+    pair = tile_start + 2 * tl.where(extra, launch_id - 17, launch_id)
     head = tl.program_id(1)
     req = tl.program_id(2)
     begin = tl.load(cu_seqlens_q + req)

@@ -13,6 +13,9 @@ from flag_attn.utils import (
 )
 
 SPARSE_BLOCK_SIZE = 128
+# (query length, logical page capacity) for the measured C200 paired-prefill paths.
+C200_PAIRED_PREFILL_SHAPES = frozenset({(1024, 128), (1024, 512), (4096, 128), (8192, 128)})
+
 
 
 def has_c200_topology(device: torch.device) -> bool:

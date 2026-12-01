@@ -17,7 +17,7 @@ from flag_attn.minimax_sparse_attention.index_topk import _index_block_score_ker
 
 # The standalone prefill scorer uses the portable Triton implementation;
 # Enflame specializes fused score/TopK and decode scoring below.
-from flag_attn.runtime.backend._enflame.utils import SPARSE_BLOCK_SIZE, has_c200_topology, round_up
+from flag_attn.runtime.backend._enflame.utils import C200_PAIRED_PREFILL_SHAPES, SPARSE_BLOCK_SIZE, has_c200_topology, round_up
 
 
 # Preserve the portable score algorithm; specialize its launch on S60.
@@ -956,8 +956,8 @@ def minimax_m3_index_topk(
         load_full_pages = (
             os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
             and batch == num_heads == 1
-            and total_q == max_query_len == 1024
-            and max_blocks in (128, 512) and topk == 16
+            and total_q == max_query_len
+            and (max_query_len, max_blocks) in C200_PAIRED_PREFILL_SHAPES and topk == 16
             and score.stride(1) == 1 and has_c200_topology(score.device)
         )
         if load_full_pages and max_blocks == 128:
