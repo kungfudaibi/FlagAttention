@@ -60,6 +60,7 @@ def _gqa_sparse_common_prefix(
     GQ: tl.constexpr,
     BH: tl.constexpr,
     BD: tl.constexpr,
+    CHECK_FOUR_SLOTS: tl.constexpr = False,
 ):
     group = tl.program_id(0)
     head = tl.program_id(1)
@@ -84,14 +85,29 @@ def _gqa_sparse_common_prefix(
     acc = tl.zeros((GQ * BH, BD), tl.float32)
     active = True
     count = 0
-    for slot in range(min(4, K)):
-        first = tl.load(ids + head * IH + (begin + local) * IQ + slot * IK)
-        values = tl.load(ids + head * IH + (begin + local + oq) * IQ + slot * IK, mask=qvalid, other=-1)
-        exists = slot < tl.minimum(K, (prefix_len + local + 128) // 128)
-        shared = tl.sum(tl.where(qvalid, (values == first).to(tl.int32), 1), axis=0) == GQ
-        active = active & exists & (first >= 0) & shared
+    limit = min(4, K)
+    if CHECK_FOUR_SLOTS:
+        slots = tl.arange(0, 4)
+        ids_base = ids + head * IH + (begin + local) * IQ
+        firsts = tl.load(ids_base + slots * IK)
+        values = tl.load(ids_base + oq[:, None] * IQ + slots[None, :] * IK, mask=qvalid[:, None], other=-1)
+        differs = tl.sum((qvalid[:, None] & (values != firsts[None, :])).to(tl.int32), axis=0)
+        exists = slots < tl.minimum(K, (prefix_len + local + 128) // 128)
+        # Stop at the first missing or non-shared slot to preserve page order.
+        limit = tl.min(tl.where((differs == 0) & exists & (firsts >= 0), 4, slots), axis=0)
+        count = limit
+    for slot in range(limit):
+        if CHECK_FOUR_SLOTS:
+            first = tl.sum(tl.where(slots == slot, firsts, 0), axis=0)
+        else:
+            first = tl.load(ids + head * IH + (begin + local) * IQ + slot * IK)
+            values = tl.load(ids + head * IH + (begin + local + oq) * IQ + slot * IK, mask=qvalid, other=-1)
+            exists = slot < tl.minimum(K, (prefix_len + local + 128) // 128)
+            shared = tl.sum(tl.where(qvalid, (values == first).to(tl.int32), 1), axis=0) == GQ
+            active = active & exists & (first >= 0) & shared
         if active:
-            count += 1
+            if not CHECK_FOUR_SLOTS:
+                count += 1
             page = tl.load(table + req * BT + first)
             base = kv + page * KB + head * KH
             kp = tl.make_block_ptr(base, (128, D), (KN, KD), (0, 0), (128, BD), (1, 0))
@@ -925,6 +941,13 @@ def minimax_m3_sparse_attn(
             prefix_group,
             block_size_h,
             triton.next_power_of_2(head_dim),
+            CHECK_FOUR_SLOTS=(
+                os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+                and batch == num_kv_heads == 1 and total_q == max_query_len == 1024
+                and block_table.shape[1] in (128, 512) and topk == 16
+                and gqa_group_size == 8 and q.dtype == torch.bfloat16
+                and has_c200_topology(q.device)
+            ),
             num_warps=1,
             num_stages=1,
         )

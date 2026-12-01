@@ -960,3 +960,44 @@ def test_c200_topk_masks_loaded_future_pages(monkeypatch, pages, start):
     minimax_m3_index_topk(scores, cu_q, prefix, q_len, 16, 1, 2, out=actual)
     assert torch.equal(actual, expected)
     assert (actual.cpu()[0, start:] <= (prefix_len + torch.arange(q_len - start)[:, None]) // BLOCK).all()
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 shared-prefix prefill")
+def test_c200_batch_prefix_stops_at_first_mismatch(monkeypatch):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    if not has_c200_topology(torch.device(test_backend.device)):
+        pytest.skip("requires C200 topology")
+    sparse = importlib.import_module("flag_attn.runtime.backend._enflame.msa.sparse_attn")
+    data = make_data((16384,), 1, 8, decode=False, prefix_lens=(15360,))
+    ids = torch.arange(16, dtype=torch.int32).repeat(1, 1024, 1)
+    counts = torch.arange(64) % 5
+    # All slots after the first mismatch agree again.
+    for group, count in enumerate(counts.tolist()):
+        if count < 4:
+            ids[0, group * 16 + 15, count] = 16
+    ids = ids.to(data.q.device)
+    kernel = sparse._gqa_sparse_common_prefix
+    observed = []
+
+    class RecordCounts:
+        def __getitem__(self, grid):
+            def launch(*args, **kwargs):
+                result = kernel[grid](*args, **kwargs)
+                observed.append((kwargs["CHECK_FOUR_SLOTS"], args[10].cpu().flatten()))
+                return result
+            return launch
+
+    monkeypatch.setattr(sparse, "_gqa_sparse_common_prefix", RecordCounts())
+    outputs = []
+    for enabled in ("0", "1"):
+        monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", enabled)
+        out = torch.full_like(data.q, float("nan"))
+        minimax_m3_sparse_attn(data.q, data.kv_cache, ids, data.block_table, data.cu_q,
+                               data.seq_lens, data.prefix_lens, 1024, 1, data.sm_scale, out)
+        outputs.append(out)
+    assert [flag for flag, _ in observed] == [False, True]
+    assert all(torch.equal(result, counts) for _, result in observed)
+    assert torch.isfinite(outputs[1]).all()
+    assert torch.equal(outputs[0], outputs[1])
