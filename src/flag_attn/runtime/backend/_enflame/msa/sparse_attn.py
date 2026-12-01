@@ -1045,11 +1045,30 @@ def minimax_m3_sparse_attn(
     )
 
 
+def _decode_block_size_h(args):
+    """BLOCK_SIZE_H rule, plus the H1 measurement override.
+
+    Unset ``FLAG_ATTN_MSA_DECODE_HEAD_TILE`` keeps the shipped rule byte for
+    byte.  ``=16`` forces the pre-change head tile on the extended direct-output
+    path only (direct output, topk > 4), so that only this constexpr differs
+    from the candidate launch and the shipped topk <= 4 group-8 path is
+    untouched; it is a measurement switch and never changes a default launch.
+    """
+    base = max(
+        8 if args["DIRECT_OUTPUT"] else 16, triton.next_power_of_2(args["gqa_group_size"])
+    )
+    if (
+        os.environ.get("FLAG_ATTN_MSA_DECODE_HEAD_TILE") == "16"
+        and args["DIRECT_OUTPUT"]
+        and args["max_topk"] > 4
+    ):
+        return 16
+    return base
+
+
 @triton.heuristics(
     {
-        "BLOCK_SIZE_H": lambda args: max(
-            8 if args["DIRECT_OUTPUT"] else 16, triton.next_power_of_2(args["gqa_group_size"])
-        ),
+        "BLOCK_SIZE_H": _decode_block_size_h,
         "BLOCK_SIZE_D": lambda args: triton.next_power_of_2(args["head_dim"]),
     }
 )
@@ -1329,6 +1348,31 @@ def _merge_topk_attn_heads_kernel_enflame(
     tl.store(output, merged.to(out_ptr.dtype.element_ty), boundary_check=(0, 1))
 
 
+def _decode_direct_output(
+    use_fp8: bool,
+    max_topk: int,
+    group_size: int,
+    head_dim: int,
+    total_q: int,
+    num_kv_heads: int,
+    topk_chunk_budget: int,
+) -> bool:
+    """Choose online (single launch) versus split-K plus merge for decode.
+
+    The original rule is preserved verbatim and remains the default.  The
+    two-chunk extension is an explicit experiment switch
+    (``FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET=1``); it only fires when the grid and
+    tile-size limits already allow exactly two chunks.
+    """
+    if use_fp8 or head_dim != 128 or total_q * num_kv_heads < 16:
+        return False
+    if group_size == 8 and max_topk <= 4:
+        return True
+    if os.environ.get("FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET") == "1":
+        return max_topk <= 16 and topk_chunk_budget == 2
+    return False
+
+
 @torch.no_grad()
 def minimax_m3_sparse_attn_decode(
     q: torch.Tensor,
@@ -1446,12 +1490,39 @@ def minimax_m3_sparse_attn_decode(
         )
     )
 
+    # Split-K budget: how many topk chunks the grid and tile-size limits allow.
+    topk_chunk_budget = max(
+        1,
+        min(
+            max_topk,
+            max(1, 65535 // max(1, total_q)),
+            (32 if q.dtype == torch.bfloat16 and not use_fp8 else 256)
+            // max(
+                1,
+                total_q * num_kv_heads,
+            ),
+        ),
+    )
+
     # With enough query/head programs, process all selected pages online and
     # write the final normalized result directly, avoiding partial buffers and
     # the merge launch. This is the profitable D3 path on S60.
-    direct_output = (
-        not use_fp8 and max_topk <= 4 and group_size == 8 and head_dim == 128 and total_q * num_kv_heads >= 16
+    direct_output = _decode_direct_output(
+        use_fp8=use_fp8,
+        max_topk=max_topk,
+        group_size=group_size,
+        head_dim=head_dim,
+        total_q=total_q,
+        num_kv_heads=num_kv_heads,
+        topk_chunk_budget=topk_chunk_budget,
     )
+
+    # Measurement-only control arms for PROFILEMSA-0002.  Default is empty, so
+    # the shipped dispatch is untouched.  "chunk1_merge" keeps the split-K
+    # buffer/merge path but with a single chunk; "nomerge2" keeps the HEAD
+    # two-chunk launch and skips the merge (partial output, not a valid result).
+    experiment = os.environ.get("FLAG_ATTN_MSA_DECODE_EXPERIMENT", "")
+    skip_merge = experiment == "nomerge2"
 
     if direct_output:
         num_topk_chunks = 1
@@ -1465,25 +1536,12 @@ def minimax_m3_sparse_attn_decode(
         stride_l_b = 0
         stride_l_h = 0
     else:
-        max_chunks_by_grid = max(
-            1,
-            65535 // max(1, total_q),
-        )
-        target = max(
-            1,
-            min(
-                max_topk,
-                max_chunks_by_grid,
-                (32 if q.dtype == torch.bfloat16 and not use_fp8 else 256)
-                // max(
-                    1,
-                    total_q * num_kv_heads,
-                ),
-            ),
-        )
+        target = topk_chunk_budget
         num_topk_chunks = 1 << (target.bit_length() - 1)
+        if experiment == "chunk1_merge":
+            num_topk_chunks = 1
 
-        if num_topk_chunks == 1 and not use_fp8:
+        if num_topk_chunks == 1 and not use_fp8 and experiment != "chunk1_merge":
             # A single chunk already owns the complete normalized result.
             direct_output = True
             partial_output = output
@@ -1575,7 +1633,7 @@ def minimax_m3_sparse_attn_decode(
         num_stages=1,
     )
 
-    if direct_output:
+    if direct_output or skip_merge:
         return
 
     # Bound the live FP32 merge tile and retain the original singleton path.
