@@ -142,10 +142,21 @@ def _gqa_sparse_common_prefix(
                 & (positions[None, :] <= prefix_len + local + rows[:, None] // BH)
             )
             scores = tl.dot(qt, tl.trans(kt)) * (SCALE * 1.4426950409)
-            scores = tl.where(valid, scores, float("-inf"))
-            updated = tl.maximum(m, tl.max(scores, axis=1))
-            safe = tl.where(updated > float("-inf"), updated, 0.0)
-            p = tl.where(valid, tl.exp2(scores - safe[:, None]), 0.0)
+            full_page = False
+            if CHECK_FOUR_SLOTS and BH == H:
+                # A full query group can use every token up to its earliest causal limit.
+                last_visible = tl.minimum(seq_len - 1, prefix_len + local)
+                full_page = (local + GQ <= length) & (first * 128 + 127 <= last_visible)
+            if full_page:
+                updated = tl.maximum(m, tl.max(scores, axis=1))
+                safe = tl.where(updated > float("-inf"), updated, 0.0)
+                # Preserve the masked path's BF16 output rounding on C200.
+                p = tl.exp2(-tl.fma(scores, -1.0, safe[:, None]))
+            else:
+                scores = tl.where(valid, scores, float("-inf"))
+                updated = tl.maximum(m, tl.max(scores, axis=1))
+                safe = tl.where(updated > float("-inf"), updated, 0.0)
+                p = tl.where(valid, tl.exp2(scores - safe[:, None]), 0.0)
             alpha = tl.where(m > float("-inf"), tl.exp2(m - safe), 0.0)
             l = l * alpha + tl.sum(p, axis=1)
             acc = acc * alpha[:, None]
