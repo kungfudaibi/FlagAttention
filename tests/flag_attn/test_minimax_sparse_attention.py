@@ -883,3 +883,52 @@ def test_prefill_bf16_non_pow2_head_dim(head_dim: int, group_size: int) -> None:
     )
     expected = _ref_sparse_attn(data, topk_idx)
     _assert_attention_match(actual, expected, data)
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 paired prefill")
+@pytest.mark.parametrize("seq_len", [16321, 2049])
+def test_c200_paired_prefill_partial_pages(monkeypatch, seq_len):
+    from triton.backends.enflame.compiler import GCUOptions
+
+    from flag_attn.runtime.backend._enflame.msa import paired_direct
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    if "paired_sparse_prefill" not in GCUOptions.__dataclass_fields__:
+        pytest.skip("FlagTree paired sparse prefill option unavailable")
+    if not has_c200_topology(torch.device(test_backend.device)):
+        pytest.skip("requires C200 topology")
+
+    q_len, capacity = 1024, 16384
+    data = make_data((capacity,), 1, 8, decode=False, prefix_lens=(capacity - q_len,))
+    data.seq_lens.fill_(seq_len)
+    data.prefix_lens.fill_(seq_len - q_len)
+    monkeypatch.setenv("FLAG_ATTN_MSA_PACKED_K", "1")
+    monkeypatch.setenv("FLAG_ATTN_MSA_PRELOAD_PAGE_META", "1")
+    monkeypatch.setenv("FLAG_ATTN_MSA_SCORE_PAGE_MAJOR", "1")
+    scores = minimax_m3_index_score(data.idx_q, data.index_kv_cache, data.block_table,
+                                    data.cu_q, data.seq_lens, data.prefix_lens, q_len, capacity, 1)
+    kernel = paired_direct._c200_paired_prefill_direct
+    launches = []
+
+    class RecordGrid:
+        def __getitem__(self, grid):
+            launches.append(grid)
+            return kernel[grid]
+
+    monkeypatch.setattr(paired_direct, "_c200_paired_prefill_direct", RecordGrid())
+    outputs = []
+    selections = []
+    for enabled in ("0", "1"):
+        monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", enabled)
+        topk = minimax_m3_index_topk(scores, data.cu_q, data.prefix_lens, q_len, 16, 1, 2)
+        out = torch.full_like(data.q, float("nan"))
+        minimax_m3_sparse_attn(data.q, data.kv_cache, topk, data.block_table,
+                               data.cu_q, data.seq_lens, data.prefix_lens, q_len, 1,
+                               data.sm_scale, out)
+        outputs.append(out)
+        selections.append(topk)
+    assert launches == [(528, 1, 1)]
+    assert torch.equal(selections[0], selections[1])
+    assert torch.isfinite(outputs[1]).all()
+    assert torch.equal(outputs[0].view(torch.int16), outputs[1].view(torch.int16))

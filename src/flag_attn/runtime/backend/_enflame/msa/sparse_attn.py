@@ -970,7 +970,17 @@ def minimax_m3_sparse_attn(
     if balance_tail:
         grid = (528, num_kv_heads, batch)
 
-    _gqa_sparse_fwd_direct[grid](
+    direct = _gqa_sparse_fwd_direct
+    compiler_options = {}
+    if balance_tail and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+        from triton.backends.enflame.compiler import GCUOptions
+
+        if "paired_sparse_prefill" in GCUOptions.__dataclass_fields__:
+            from .paired_direct import _c200_paired_prefill_direct
+
+            direct = _c200_paired_prefill_direct
+            compiler_options = {"paired_sparse_prefill": True}
+    direct[grid](
         q,
         kv_cache,
         output,  # unused BF16 k_scale placeholder
@@ -1031,6 +1041,7 @@ def minimax_m3_sparse_attn(
         EARLY_V_DMA=early_v_dma,
         PRELOAD_PAGE_META=use_packed_k and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1",
         BALANCE_TAIL=balance_tail,
+        **compiler_options,
     )
 
 

@@ -939,6 +939,14 @@ def minimax_m3_index_topk(
         # Bound the live FP32 score tile to 4096 elements. Wider rows retain
         # streaming selection rather than expanding local work without limit.
         row_tile = 8 if max_blocks <= 512 and topk <= 32 else 1
+        if (
+            os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+            and batch == num_heads == 1
+            and total_q == max_query_len == 1024
+            and max_blocks == 128 and topk == 16
+            and score.stride(1) == 1 and has_c200_topology(score.device)
+        ):
+            row_tile = 16
         kernel = _prefill_topk_rows_enflame if row_tile > 1 else _prefill_topk_streaming_enflame
         kernel[(triton.cdiv(max_query_len, row_tile), batch, num_heads)](
             score,
