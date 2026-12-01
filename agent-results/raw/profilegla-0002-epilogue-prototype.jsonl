@@ -1,0 +1,5 @@
+  warnings.warn(msg, ImportWarning)
+BITWISE {"fp32": {"bitwise_equal": true, "n_diff": 0, "max_abs_diff_eager_vs_triton": 0.0}, "bf16": {"bitwise_equal": true, "n_diff": 0, "max_abs_diff_eager_vs_triton": 0.0}}
+eager {'median': 290.92}
+triton {'median': 217.71}
+EPI4 {"device": "4", "pci": "63:00.0", "bitwise": {"fp32": {"bitwise_equal": true, "n_diff": 0, "max_abs_diff_eager_vs_triton": 0.0}, "bf16": {"bitwise_equal": true, "n_diff": 0, "max_abs_diff_eager_vs_triton": 0.0}}, "whole_step": {"eager": {"median": 290.92}, "triton": {"median": 217.71}, "ratio": 0.7484, "delta_ms": 73.21}}

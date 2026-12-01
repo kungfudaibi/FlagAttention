@@ -1,0 +1,6 @@
+
+
+
+
+bf16 eager mul   74.961 (  1.79 GB/s) sum   26.904 (  2.49 GB/s) | triton mul    3.010 ( 44.59 GB/s) sum    2.728 ( 24.60 GB/s)
+EPI2 {"numel": 33554432, "device": "4", "pci": "63:00.0", "dtype_pointwise": {"fp32": {"mul_ms": 147.494, "mul_GBps": 1.82, "sum_ms": 49.988, "sum_GBps": 2.68, "copy_ms": 0.642}, "fp16": {"mul_ms": 65.162, "mul_GBps": 2.06, "sum_ms": 26.079, "sum_GBps": 2.57, "copy_ms": 0.334}, "bf16": {"mul_ms": 74.961, "mul_GBps": 1.79, "sum_ms": 26.904, "sum_GBps": 2.49, "copy_ms": 0.336}}, "triton": {"fp32": {"mul_ms": 3.191, "mul_GBps": 84.11, "sum_ms": 2.709, "sum_GBps": 49.55, "check_mul_ok": false}, "fp16": {"mul_ms": 3.015, "mul_GBps": 44.51, "sum_ms": 2.709, "sum_GBps": 24.77, "check_mul_ok": false}, "bf16": {"mul_ms": 3.01, "mul_GBps": 44.59, "sum_ms": 2.728, "sum_GBps": 24.6, "check_mul_ok": false}}, "reduce_shape": {"full_sum_ms": 25.842, "last_axis_sum_ms": 25.942, "mean_last_axis_ms": 39.183}}

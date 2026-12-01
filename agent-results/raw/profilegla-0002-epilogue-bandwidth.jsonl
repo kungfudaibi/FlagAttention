@@ -1,0 +1,10 @@
+    
+  warnings.warn(msg, ImportWarning)
+copy_bf16_rw   median    0.347 ms   386.58 GB/s
+mul_bf16_rw    median   78.760 ms     1.70 GB/s
+sum_bf16_r     median   28.500 ms     2.35 GB/s
+sum_f32_acc    median   41.091 ms     1.63 GB/s
+mul_then_sum   median  103.490 ms     1.95 GB/s
+add_bf16_rw    median   73.755 ms     1.82 GB/s
+to_f32_rw      median    0.514 ms   391.47 GB/s
+EPI {"shape": [2, 2048, 16, 512], "numel": 33554432, "device": "4", "pci": "63:00.0", "contiguous": true, "cases": {"copy_bf16_rw": {"ms": [0.386, 0.347, 0.348, 0.343, 0.345], "median_ms": 0.347, "bytes": 134217728, "GBps": 386.58}, "mul_bf16_rw": {"ms": [79.011, 78.76, 77.847, 79.081, 77.251], "median_ms": 78.76, "bytes": 134217728, "GBps": 1.7}, "sum_bf16_r": {"ms": [28.436, 28.5, 31.27, 30.951, 28.123], "median_ms": 28.5, "bytes": 67108864, "GBps": 2.35}, "sum_f32_acc": {"ms": [41.741, 39.612, 41.682, 40.555, 41.091], "median_ms": 41.091, "bytes": 67108864, "GBps": 1.63}, "mul_then_sum": {"ms": [102.988, 108.42, 103.964, 103.49, 103.446], "median_ms": 103.49, "bytes": 201326592, "GBps": 1.95}, "add_bf16_rw": {"ms": [73.598, 73.755, 75.042, 73.031, 73.785], "median_ms": 73.755, "bytes": 134217728, "GBps": 1.82}, "to_f32_rw": {"ms": [0.55, 0.508, 0.519, 0.514, 0.514], "median_ms": 0.514, "bytes": 201326592, "GBps": 391.47}}}

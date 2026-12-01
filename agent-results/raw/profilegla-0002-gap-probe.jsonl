@@ -1,0 +1,1 @@
+GAP {"shape": [2, 2048, 16, 512, 512], "dtype": "bf16", "device": "4", "pci": "63:00.0", "fwd_host_ms": [0.87, 0.898, 0.883], "epilogue_host_ms": [132.145, 130.808, 118.916], "post_epilogue_sync_ms": [0.127, 0.145, 0.136], "bwd_host_ms": [86.28, 85.871, 107.306], "n_launches_in_bwd": 11, "bwd_first_launch_idx": 1, "bwd_launch_host_total_ms": 0.5726}

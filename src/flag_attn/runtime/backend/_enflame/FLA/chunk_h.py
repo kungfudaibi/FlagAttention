@@ -54,6 +54,20 @@ EXPERIMENTAL_FP32_STATE_ENABLED = (
     os.environ.get("FLAGGEMS_ENFLAME_GLA_EXPERIMENTAL_FP32_STATE", "0") == "1"
 )
 
+# PROFILEGLA-0002 single-variable experiment (default off): fuse the per-chunk
+# local-state GEMM into the running state scan so the FP32 local_state tensor is
+# neither written nor re-read.  Production keeps the two-kernel path unless this
+# is explicitly set to 1.
+FUSED_STATE_SCAN_ENABLED = (
+    os.environ.get("FLAGGEMS_ENFLAME_GLA_FUSED_STATE_SCAN", "0") == "1"
+)
+# One fused program walks the whole chunk axis in registers, so the guard keeps a
+# long sequence from becoming a single unbounded loop; beyond it production's
+# grouped two-kernel path is used even when the experiment is enabled.
+FUSED_STATE_SCAN_MAX_CHUNKS = int(
+    os.environ.get("FLAGGEMS_ENFLAME_GLA_FUSED_STATE_SCAN_MAX_CHUNKS", "128")
+)
+
 
 def _parallel_state_dtype_allowed(
     dtype: torch.dtype, key_dim: int, value_dim: int
@@ -256,6 +270,132 @@ def _chunk_fwd_local_state_kernel(
         (1, 0),
     )
     tl.store(p_local, b_local, boundary_check=(0, 1))
+
+
+@triton.jit(do_not_specialize=["T", "N_CHUNKS"])
+def _chunk_fwd_state_scan_fused_kernel(
+    k,
+    v,
+    gk,
+    h,
+    h0,
+    ht,
+    T,
+    H: tl.constexpr,
+    K: tl.constexpr,
+    V: tl.constexpr,
+    BT: tl.constexpr,
+    BK: tl.constexpr,
+    BV: tl.constexpr,
+    N_CHUNKS,
+    N_BATCH_HEADS,
+    USE_INITIAL_STATE: tl.constexpr,
+    STORE_FINAL_STATE: tl.constexpr,
+    USE_GRID_REMAP: tl.constexpr,
+):
+    """PROFILEGLA-0002 opt-in experiment: fold the per-chunk local contribution
+    into the running scan so the intermediate FP32 ``local_state`` tensor is
+    never written or read.
+
+    One program owns the whole chunk axis for one (i_k, i_v, i_bh) tile, so the
+    accumulator stays in registers across all ``N_CHUNKS`` iterations.  The
+    arithmetic per chunk is identical to the two-kernel form
+    (``_chunk_fwd_local_state_kernel`` then ``_chunk_fwd_state_scan_kernel``):
+    ``local = dot(k_t * exp2(gk_last - gk), v_t)``; ``h[t] = state``;
+    ``state = state * exp2(gk_last) + local``.  Default off: production still
+    launches the two-kernel path.
+    """
+    grid_k = tl.cdiv(K, BK)
+    grid_v = tl.cdiv(V, BV)
+    if USE_GRID_REMAP:
+        linear_pid = tl.program_id(0) + tl.num_programs(0) * (
+            tl.program_id(1) + tl.num_programs(1) * tl.program_id(2)
+        )
+        i_k = linear_pid % grid_k
+        linear_pid //= grid_k
+        i_v = linear_pid % grid_v
+        i_bh = linear_pid // grid_v
+        if i_bh >= N_BATCH_HEADS:
+            return
+    else:
+        i_k, i_v, i_bh = tl.program_id(0), tl.program_id(1), tl.program_id(2)
+    i_b, i_h = i_bh // H, i_bh % H
+
+    b_state = tl.zeros([BK, BV], dtype=tl.float32)
+    if USE_INITIAL_STATE:
+        p_h0 = tl.make_block_ptr(
+            h0 + i_bh * K * V,
+            (K, V),
+            (V, 1),
+            (i_k * BK, i_v * BV),
+            (BK, BV),
+            (1, 0),
+        )
+        b_state = tl.load(p_h0, boundary_check=(0, 1)).to(tl.float32)
+
+    o_k = i_k * BK + tl.arange(0, BK)
+    for i_t in range(N_CHUNKS):
+        p_k = tl.make_block_ptr(
+            k + (i_b * T * H + i_h) * K,
+            (K, T),
+            (1, H * K),
+            (i_k * BK, i_t * BT),
+            (BK, BT),
+            (0, 1),
+        )
+        p_v = tl.make_block_ptr(
+            v + (i_b * T * H + i_h) * V,
+            (T, V),
+            (H * V, 1),
+            (i_t * BT, i_v * BV),
+            (BT, BV),
+            (1, 0),
+        )
+        p_gk = tl.make_block_ptr(
+            gk + (i_b * T * H + i_h) * K,
+            (K, T),
+            (1, H * K),
+            (i_k * BK, i_t * BT),
+            (BK, BT),
+            (0, 1),
+        )
+        last_idx = min((i_t + 1) * BT, T) - 1
+        p_gk_last = gk + ((i_b * T + last_idx) * H + i_h) * K + o_k
+        b_k = tl.load(p_k, boundary_check=(0, 1))
+        b_v = tl.load(p_v, boundary_check=(0, 1))
+        b_gk = tl.load(p_gk, boundary_check=(0, 1))
+        b_gk_last = tl.load(p_gk_last, mask=o_k < K, other=0.0)
+        b_k = (b_k * exp2(b_gk_last[:, None] - b_gk)).to(b_k.dtype)
+        b_local = tl.zeros([BK, BV], dtype=tl.float32)
+        b_local = tl.dot(b_k, b_v, acc=b_local, out_dtype=tl.float32)
+
+        state_offset = ((i_b * N_CHUNKS + i_t) * H + i_h).to(tl.int64) * K * V
+        p_h = tl.make_block_ptr(
+            h + state_offset,
+            (K, V),
+            (V, 1),
+            (i_k * BK, i_v * BV),
+            (BK, BV),
+            (1, 0),
+        )
+        # ``+ 0.0`` is an exact FP32 identity but creates a fresh SSA value:
+        # handing the loop-carried accumulator straight to ``tl.store`` trips an
+        # Enflame/LLVM ConvertLayout assertion when ``h`` is FP32 (the
+        # autograd-recompute case).  The identity leaves the stored bits equal.
+        tl.store(p_h, (b_state + 0.0).to(p_h.dtype.element_ty),
+                 boundary_check=(0, 1))
+        b_state = b_state * exp2(b_gk_last)[:, None] + b_local
+
+    if STORE_FINAL_STATE:
+        p_ht = tl.make_block_ptr(
+            ht + i_bh * K * V,
+            (K, V),
+            (V, 1),
+            (i_k * BK, i_v * BV),
+            (BK, BV),
+            (1, 0),
+        )
+        tl.store(p_ht, b_state, boundary_check=(0, 1))
 
 
 @triton.jit(do_not_specialize=["T", "N_CHUNKS"])
@@ -1198,6 +1338,42 @@ def chunk_fwd_h(
     )
     if use_parallel_state:
         NT = NS
+        state_bk, state_bv = _select_parallel_fwd_state_tiles(K, V)
+        grid_k = triton.cdiv(K, state_bk)
+        grid_v = triton.cdiv(V, state_bv)
+
+        if FUSED_STATE_SCAN_ENABLED and NT <= FUSED_STATE_SCAN_MAX_CHUNKS:
+            fused_remap = requires_grid_remap(grid_k, grid_v, B * H)
+            fused_grid = make_grid_3d(
+                grid_k,
+                grid_v,
+                B * H,
+                remap=fused_remap,
+            )
+            _chunk_fwd_state_scan_fused_kernel[fused_grid](
+                k=k,
+                v=v,
+                gk=gk,
+                h=h,
+                h0=h0,
+                ht=ht,
+                T=T,
+                H=H,
+                K=K,
+                V=V,
+                BT=BT,
+                BK=state_bk,
+                BV=state_bv,
+                N_CHUNKS=NT,
+                N_BATCH_HEADS=B * H,
+                USE_INITIAL_STATE=h0 is not None,
+                STORE_FINAL_STATE=ht is not None,
+                USE_GRID_REMAP=fused_remap,
+                num_warps=1,
+                num_stages=1,
+            )
+            return h, ht
+
         # Keep local contributions and scanned outputs in distinct buffers.
         # Besides making the two-stage dataflow explicit, this avoids alias
         # folding in Enflame's ConvertLayout lowering for FP32 output states.

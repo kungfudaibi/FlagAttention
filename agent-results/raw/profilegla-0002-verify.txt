@@ -1,0 +1,5 @@
+fixed workload 2x2048x16x512x512 bf16: bitwise identical to control on o/ht/dq/dk/dv/dg/dh0
+oracle 2x256x2x512x512 bf16: 7/7 tensors pass (3e-02 rel or 2e-02 abs)
+numeric: fused is bit-identical to control and clears the FP64 oracle
+21 passed in 735.82s (0:12:15)
+VERIFY_OK

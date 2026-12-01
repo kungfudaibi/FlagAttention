@@ -1,0 +1,4 @@
+
+
+bf16 {"triton_max_abs_diff_vs_fp64": 0.03125, "eager_max_abs_diff_vs_fp64": 0.03125, "triton_zero_fraction": 0.011667, "eager_zero_fraction": 0.011667, "triton_device": "gcu:4", "tl_ms": 3.018, "eager_ms": 58.741, "eager_out_ms": 59.054, "copy_ms": 0.334}
+EPI3 {"numel": 33554432, "device": "4", "pci": "63:00.0", "fp32": {"triton_max_abs_diff_vs_fp64": 6.983382263570093e-07, "eager_max_abs_diff_vs_fp64": 6.983382263570093e-07, "triton_zero_fraction": 8.940696716308594e-08, "eager_zero_fraction": 8.940696716308594e-08, "triton_device": "gcu:4", "tl_ms": 3.186, "eager_ms": 119.606, "eager_out_ms": 129.054, "copy_ms": 0.64}, "bf16": {"triton_max_abs_diff_vs_fp64": 0.03125, "eager_max_abs_diff_vs_fp64": 0.03125, "triton_zero_fraction": 0.011667251586914062, "eager_zero_fraction": 0.011667251586914062, "triton_device": "gcu:4", "tl_ms": 3.018, "eager_ms": 58.741, "eager_out_ms": 59.054, "copy_ms": 0.334}}
