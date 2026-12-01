@@ -1138,3 +1138,33 @@ def test_c200_grouped_page_max_scale(monkeypatch, scale):
     expected = logits.softmax(dim=-1) @ values
     error = (out.cpu().double() - expected).norm() / expected.norm()
     assert error.item() < 0.005
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 ragged paired prefill")
+@pytest.mark.parametrize(("start", "end"), [(1, 1024), (4, 127), (3, 3)])
+def test_c200_paired_prefill_respects_cu_range(monkeypatch, start, end):
+    from triton.backends.enflame.compiler import GCUOptions
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    if (
+        not has_c200_topology(torch.device(test_backend.device))
+        or "paired_sparse_prefill" not in GCUOptions.__dataclass_fields__
+    ):
+        pytest.skip("requires paired C200 compiler")
+    cap, q_len = 16384, 1024
+    data = make_data((cap,), 1, 8, decode=False, prefix_lens=(cap - q_len,))
+    cu = torch.tensor([start, end], device=data.q.device, dtype=torch.int32)
+    data.prefix_lens.fill_(cap - (end - start))
+    ids = torch.arange(16, dtype=torch.int32, device=data.q.device).expand(1, q_len, 16).contiguous()
+    monkeypatch.setenv("FLAG_ATTN_MSA_PACKED_K", "1")
+    monkeypatch.setenv("FLAG_ATTN_MSA_PRELOAD_PAGE_META", "1")
+    outputs = []
+    for enabled in ("0", "1"):
+        monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", enabled)
+        out = torch.full_like(data.q, -7)
+        minimax_m3_sparse_attn(data.q, data.kv_cache, ids, data.block_table, cu, data.seq_lens,
+                               data.prefix_lens, q_len, 1, data.sm_scale, out)
+        assert (out[:start] == -7).all() and (out[end:] == -7).all()
+        outputs.append(out[start:end])
+    torch.testing.assert_close(outputs[0], outputs[1], rtol=BF16_RTOL, atol=BF16_ATOL)

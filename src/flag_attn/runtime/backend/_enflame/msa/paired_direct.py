@@ -140,6 +140,9 @@ def _c200_paired_prefill_direct(
     head = tl.program_id(1)
     req = tl.program_id(2)
     begin = tl.load(cu_seqlens_q + req)
+    length = tl.load(cu_seqlens_q + req + 1) - begin
+    if pair >= length:
+        return
     prefix = tl.load(prefix_lens + req)
     seq = tl.load(seq_lens + req)
     scale = sm_scale * 1.4426950409
@@ -147,7 +150,7 @@ def _c200_paired_prefill_direct(
     off_d = tl.arange(0, 128)
     off_page = tl.arange(0, 16)
     ix0 = pair
-    ix1 = pair + 1
+    ix1 = tl.minimum(pair + 1, length - 1)
     q0p = tl.make_block_ptr(
         q_ptr + (begin + ix0) * stride_qn + head * 8 * stride_qh,
         (8, 128),
@@ -231,4 +234,5 @@ def _c200_paired_prefill_direct(
         m1, l1, a1 = _pair_step(q1, k1, v1, b1, prefix + ix1, seq, scale, m1, l1, a1)
         b0, b1, g0, g1 = next_b0, next_b1, next_g0, next_g1
     _pair_store(o_ptr + (begin + ix0) * stride_on + head * 8 * stride_oh, l0, a0, stride_oh, stride_od)
-    _pair_store(o_ptr + (begin + ix1) * stride_on + head * 8 * stride_oh, l1, a1, stride_oh, stride_od)
+    if pair + 1 < length:
+        _pair_store(o_ptr + (begin + ix1) * stride_on + head * 8 * stride_oh, l1, a1, stride_oh, stride_od)
