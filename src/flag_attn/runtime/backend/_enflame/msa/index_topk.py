@@ -963,8 +963,8 @@ def minimax_m3_index_topk(
             and (max_query_len, max_blocks) in C200_FULL_PAGE_TOPK_SHAPES and topk == 16
             and score.stride(1) == 1 and has_c200_topology(score.device)
         )
-        if load_full_pages and max_blocks == 128:
-            row_tile = 16
+        if load_full_pages:
+            row_tile = {32: 64, 128: 16}.get(max_blocks, row_tile)
         kernel = _prefill_topk_rows_enflame if row_tile > 1 else _prefill_topk_streaming_enflame
         kernel[(triton.cdiv(max_query_len, row_tile), batch, num_heads)](
             score,
