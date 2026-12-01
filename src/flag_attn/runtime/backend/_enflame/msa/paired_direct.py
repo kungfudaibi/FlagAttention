@@ -32,12 +32,10 @@ def _pair_step(q, k, v, blk, pos, seq, scale: tl.constexpr, m, l, a):
     dots = tl.dot(q, k)
     start = blk * 128
     offs = start + tl.arange(0, 128)
-    qk = tl.zeros((8, 128), tl.float32)
-    if start + 128 > pos:
-        qk += tl.where(pos >= offs[None, :], 0.0, float("-inf"))
-    qk += dots * scale
-    if start + 128 > seq:
-        qk += tl.where(offs[None, :] < seq, 0.0, float("-inf"))
+    last_visible = tl.minimum(pos, seq - 1)
+    qk = dots * scale
+    if start + 127 > last_visible:
+        qk += tl.where(offs[None, :] <= last_visible, 0.0, float("-inf"))
     maximum = tl.maximum(m, tl.max(qk, axis=1))
     p = tl.exp2(qk - maximum[:, None])
     alpha = tl.exp2(m - maximum)
