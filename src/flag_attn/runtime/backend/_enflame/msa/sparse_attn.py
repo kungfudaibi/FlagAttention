@@ -1002,7 +1002,11 @@ def minimax_m3_sparse_attn(
 
             balance_tail = True
             direct = _c200_paired_prefill_direct
-            compiler_options = {"paired_sparse_prefill": True}
+            compiler_options = {
+                "paired_sparse_prefill": True,
+                # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
+                "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
+            }
     if balance_tail:
         grid = (528, num_kv_heads, batch)
     direct[grid](

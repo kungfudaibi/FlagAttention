@@ -908,6 +908,11 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, capacity, seq_len):
     monkeypatch.setenv("FLAG_ATTN_MSA_SCORE_PAGE_MAJOR", "1")
     scores = minimax_m3_index_score(data.idx_q, data.index_kv_cache, data.block_table,
                                     data.cu_q, data.seq_lens, data.prefix_lens, q_len, capacity, 1)
+    kv_cache, block_table = data.kv_cache, data.block_table
+    if capacity == 65536:
+        # Physical IDs can exceed 511 even when all logical IDs fit in nine bits.
+        block_table = block_table + kv_cache.shape[0]
+        kv_cache = torch.cat((torch.zeros_like(kv_cache), kv_cache))
     kernel = paired_direct._c200_paired_prefill_direct
     launches = []
 
@@ -923,7 +928,7 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, capacity, seq_len):
         monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", enabled)
         topk = minimax_m3_index_topk(scores, data.cu_q, data.prefix_lens, q_len, 16, 1, 2)
         out = torch.full_like(data.q, float("nan"))
-        minimax_m3_sparse_attn(data.q, data.kv_cache, topk, data.block_table,
+        minimax_m3_sparse_attn(data.q, kv_cache, topk, block_table,
                                data.cu_q, data.seq_lens, data.prefix_lens, q_len, 1,
                                data.sm_scale, out)
         outputs.append(out)
