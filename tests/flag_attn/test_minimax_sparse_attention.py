@@ -1016,3 +1016,30 @@ def test_c200_batch_prefix_stops_at_first_mismatch(monkeypatch):
     assert all(torch.equal(result, counts) for _, result in observed)
     assert torch.isfinite(outputs[1]).all()
     assert torch.equal(outputs[0], outputs[1])
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 32-page grouped prefill")
+def test_c200_grouped_page_mask_high_bit(monkeypatch):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    device = torch.device(test_backend.device)
+    if not has_c200_topology(device):
+        pytest.skip("requires C200 topology")
+    q_len = 4096
+    data = make_data((q_len,), 1, 8, decode=False, prefix_lens=(0,))
+    data.q.zero_()
+    data.kv_cache.zero_()
+    data.kv_cache[data.block_table[0, 31].item(), :, :, HEAD_DIM:].fill_(1)
+    ids = torch.full((1, q_len, 16), -1, dtype=torch.int32, device=device)
+    ids[0, -3, :2] = 31
+    ids[0, -2, 0] = 0
+    ids[0, -1, :3] = torch.tensor([31, 0, 31], dtype=torch.int32, device=device)
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")
+    out = torch.full_like(data.q, float("nan"))
+    minimax_m3_sparse_attn(data.q, data.kv_cache, ids, data.block_table, data.cu_q,
+                           data.seq_lens, data.prefix_lens, q_len, 1, data.sm_scale, out)
+    expected = torch.zeros_like(out)
+    expected[-3].fill_(1)
+    expected[-1].fill_(0.5)
+    assert torch.equal(out, expected)

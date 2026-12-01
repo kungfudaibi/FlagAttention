@@ -467,6 +467,11 @@ def _gqa_sparse_fwd_direct(
 
 
 @triton.jit
+def _page_mask_or(a, b):
+    return a | b
+
+
+@triton.jit
 def _gqa_sparse_fwd_grouped8(
     q_ptr,
     kv_cache_ptr,
@@ -501,6 +506,7 @@ def _gqa_sparse_fwd_grouped8(
     MAX_TOPK: tl.constexpr,
     BLOCK_TOPK: tl.constexpr,
     DECODE_MODE: tl.constexpr,
+    PAGE_MASK32: tl.constexpr = False,
 ):
     """Process a small query group using the union of its selected pages."""
     BLOCK_SIZE_M: tl.constexpr = GROUP_SIZE_Q * BLOCK_SIZE_H
@@ -575,40 +581,49 @@ def _gqa_sparse_fwd_grouped8(
         other=-1,
     ).to(tl.int32)
 
-    candidates = tl.reshape(
-        topk_values,
-        NUM_CANDIDATES,
-    )
-    candidate_offsets = tl.arange(
-        0,
-        NUM_CANDIDATES,
-    )
+    if PAGE_MASK32:
+        bits = (1 << (topk_values & 31)).to(tl.uint32)
+        selected = tl.reduce(tl.where(topk_values >= 0, bits, 0), 1, _page_mask_or)
+        union = tl.reduce(selected, 0, _page_mask_or)
+        pages = tl.arange(0, 32)
+        used = ((union >> pages.to(tl.uint32)) & 1).to(tl.int32)
+        rank = tl.cumsum(used, 0) - 1
+        unique_count = tl.sum(used, 0)
+    else:
+        candidates = tl.reshape(
+            topk_values,
+            NUM_CANDIDATES,
+        )
+        candidate_offsets = tl.arange(
+            0,
+            NUM_CANDIDATES,
+        )
 
-    # Build a compact first-occurrence list for the
-    # bounded candidate slots. The attention loop then runs only
-    # over the actual union of selected pages.
-    candidate_lhs = candidates[:, None]
-    candidate_rhs = candidates[None, :]
+        # Build a compact first-occurrence list for the
+        # bounded candidate slots. The attention loop then runs only
+        # over the actual union of selected pages.
+        candidate_lhs = candidates[:, None]
+        candidate_rhs = candidates[None, :]
 
-    offset_lhs = candidate_offsets[:, None]
-    offset_rhs = candidate_offsets[None, :]
+        offset_lhs = candidate_offsets[:, None]
+        offset_rhs = candidate_offsets[None, :]
 
-    prior_matches = (candidate_lhs == candidate_rhs) & (offset_rhs < offset_lhs)
+        prior_matches = (candidate_lhs == candidate_rhs) & (offset_rhs < offset_lhs)
 
-    prior_count = tl.sum(
-        prior_matches,
-        axis=1,
-    )
+        prior_count = tl.sum(
+            prior_matches,
+            axis=1,
+        )
 
-    unique_mask = (candidates >= 0) & (prior_count == 0)
+        unique_mask = (candidates >= 0) & (prior_count == 0)
 
-    # First-occurrence ranks are an inclusive prefix sum of unique flags.
-    unique_rank = tl.cumsum(unique_mask.to(tl.int32), axis=0) - 1
+        # First-occurrence ranks are an inclusive prefix sum of unique flags.
+        unique_rank = tl.cumsum(unique_mask.to(tl.int32), axis=0) - 1
 
-    unique_count = tl.sum(
-        unique_mask,
-        axis=0,
-    )
+        unique_count = tl.sum(
+            unique_mask,
+            axis=0,
+        )
 
     m_i = tl.full(
         (BLOCK_SIZE_M,),
@@ -633,26 +648,30 @@ def _gqa_sparse_fwd_grouped8(
     sm_scale_log2e = sm_scale * 1.4426950409
 
     for unique_index in range(unique_count):
-        candidate = tl.sum(
-            tl.where(
-                unique_mask & (unique_rank == unique_index),
-                candidates,
-                0,
-            ),
-            axis=0,
-        ).to(tl.int32)
-
-        selected_q = (
-            tl.sum(
+        if PAGE_MASK32:
+            candidate = tl.sum(tl.where((used != 0) & (rank == unique_index), pages, 0), 0)
+            selected_q = ((selected >> candidate.to(tl.uint32)) & 1) != 0
+        else:
+            candidate = tl.sum(
                 tl.where(
-                    (topk_values == candidate) & topk_mask,
-                    1,
+                    unique_mask & (unique_rank == unique_index),
+                    candidates,
                     0,
                 ),
-                axis=1,
+                axis=0,
+            ).to(tl.int32)
+
+            selected_q = (
+                tl.sum(
+                    tl.where(
+                        (topk_values == candidate) & topk_mask,
+                        1,
+                        0,
+                    ),
+                    axis=1,
+                )
+                > 0
             )
-            > 0
-        )
 
         page = tl.load(bt_row + candidate).to(tl.int32)
 
@@ -874,6 +893,14 @@ def minimax_m3_sparse_attn(
     )
 
     if use_grouped8:
+        use_page_mask32 = (
+            os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+            and batch == num_kv_heads == 1 and gqa_group_size == 8
+            and total_q == max_query_len == 4096 and block_table.shape[1] == 32
+            and topk == 16 and has_c200_topology(q.device)
+        )
+        if use_page_mask32:
+            grouped_query_size = 32
         grouped_grid = (
             triton.cdiv(max_query_len, grouped_query_size),
             num_kv_heads,
@@ -914,6 +941,7 @@ def minimax_m3_sparse_attn(
             MAX_TOPK=topk,
             BLOCK_TOPK=triton.next_power_of_2(topk),
             DECODE_MODE=False,
+            PAGE_MASK32=use_page_mask32,
             num_warps=1,
             num_stages=1,
         )
