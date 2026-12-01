@@ -85,7 +85,8 @@ def usage(dev=5):
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--mode", choices=("decode", "prefill"), required=True)
-ap.add_argument("--shape", required=True)
+ap.add_argument("--shape", required=True,
+                help="the original entry's format: batch,seq_len,num_kv_heads,num_heads")
 ap.add_argument("--label", default="arm")
 a = ap.parse_args()
 

@@ -14,15 +14,18 @@ unset FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET FLAG_ATTN_MSA_DECODE_HEAD_TILE \
 
 # decode arm A = shipped dispatch (head); arm B = opt-in single-chunk direct
 # output with BLOCK_SIZE_H=8 (the fastest correct implementation of this shape).
+# --shape uses the original entry's own format: batch,seq_len,num_kv_heads,num_heads
+# (decode query length is fixed at 1 by the entry, which is the approved load
+# B=1,Q=1,S=4096,KVH=16,QH=96).
 run_arm () {  # $1=label  $2=A|B
   local label=$1 arm=$2
   if [ "$arm" = "B" ]; then
     env FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET=1 \
         taskset -c 160-191 timeout 1800 /flagos/bin/python "$HERE/formal_bench.py" \
-        --mode decode --shape 1,1,4096,16,96 --label "$label"
+        --mode decode --shape 1,4096,16,96 --label "$label"
   else
     taskset -c 160-191 timeout 1800 /flagos/bin/python "$HERE/formal_bench.py" \
-        --mode decode --shape 1,1,4096,16,96 --label "$label"
+        --mode decode --shape 1,4096,16,96 --label "$label"
   fi
 }
 
