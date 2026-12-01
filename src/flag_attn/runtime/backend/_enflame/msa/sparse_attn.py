@@ -720,7 +720,11 @@ def _gqa_sparse_fwd_grouped8(
             # Apply the per-query page selection after reducing the logits.
             active = selected_rows & row_valid
             logits = qk_dot * sm_scale_log2e
-            next_max = tl.maximum(m_i, tl.max(logits, axis=1))
+            if sm_scale_log2e > 0.0 and sm_scale_log2e < float("inf"):
+                page_max = tl.max(qk_dot, axis=1) * sm_scale_log2e
+            else:
+                page_max = tl.max(logits, axis=1)
+            next_max = tl.maximum(m_i, page_max)
             m_ij = tl.where(active, next_max, m_i)
             alpha = tl.where(m_i > float("-inf"), tl.exp2(m_i - m_ij), 0.0)
             # Clear every probability bit for an unselected row, including

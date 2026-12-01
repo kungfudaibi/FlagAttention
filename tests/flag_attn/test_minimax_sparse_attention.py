@@ -1115,3 +1115,26 @@ def test_c200_grouped_page_crosses_first_query(monkeypatch):
     finite_rows = rows % 4 != 0
     torch.testing.assert_close(out.cpu()[finite_rows], expected[finite_rows, None, None].expand(
         -1, out.shape[1], out.shape[2]), rtol=0, atol=1.0 / 256)
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 page maximum scaling")
+@pytest.mark.parametrize("scale", [-0.125, 0.0, 0.125])
+def test_c200_grouped_page_max_scale(monkeypatch, scale):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    if not has_c200_topology(torch.device(test_backend.device)):
+        pytest.skip("requires C200 topology")
+    data = make_data((4096,), 1, 8, decode=False, prefix_lens=(3968,))
+    ids = torch.full((1, 128, 16), -1, device=data.q.device, dtype=torch.int32)
+    ids[:, :, 0] = 0
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")
+    out = torch.full_like(data.q, float("nan"))
+    minimax_m3_sparse_attn(data.q, data.kv_cache, ids, data.block_table, data.cu_q,
+                           data.seq_lens, data.prefix_lens, 128, 1, scale, out)
+    page = data.kv_cache[data.block_table[0, 0].item(), 0].cpu().double()
+    keys, values = page.split(HEAD_DIM, dim=-1)
+    logits = (data.q.cpu().double() @ keys.T) * scale
+    expected = logits.softmax(dim=-1) @ values
+    error = (out.cpu().double() - expected).norm() / expected.norm()
+    assert error.item() < 0.005
