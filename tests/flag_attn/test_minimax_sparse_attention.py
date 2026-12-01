@@ -927,6 +927,11 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, capacity, seq_len):
     for enabled in ("0", "1"):
         monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", enabled)
         topk = minimax_m3_index_topk(scores, data.cu_q, data.prefix_lens, q_len, 16, 1, 2)
+        if seq_len == 2049:
+            # Callers may supply a strided TopK view with padding between slots.
+            padded = topk.new_empty((1, q_len, 32))
+            padded[:, :, ::2].copy_(topk)
+            topk = padded[:, :, ::2]
         out = torch.full_like(data.q, float("nan"))
         minimax_m3_sparse_attn(data.q, kv_cache, topk, block_table,
                                data.cu_q, data.seq_lens, data.prefix_lens, q_len, 1,

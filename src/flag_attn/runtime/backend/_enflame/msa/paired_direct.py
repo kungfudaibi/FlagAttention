@@ -124,6 +124,7 @@ def _c200_paired_prefill_direct(
     PRELOAD_PAGE_META: tl.constexpr = False,
     BALANCE_TAIL: tl.constexpr = False,
     PACK_PAGE_IDS: tl.constexpr = False,
+    PREMAPPED_IDS: tl.constexpr = False,
 ):
     # Each program advances two queries, with a runtime residual page count per query.
     launch_id = tl.program_id(0)
@@ -193,16 +194,24 @@ def _c200_paired_prefill_direct(
     n0 = tl.minimum(16, (prefix + ix0 + 128) // 128) - shared
     # The second query can see one extra page when the pair crosses a page boundary.
     n1 = tl.minimum(16, (prefix + ix1 + 128) // 128) - shared
-    block0 = tl.load(ids0 + (shared + off_page) * stride_tk, mask=off_page < n0, other=0)
-    block1 = tl.load(ids1 + (shared + off_page) * stride_tk, mask=off_page < n1, other=0)
-    page0 = tl.load(tab + block0, mask=off_page < n0, other=0)
-    page1 = tl.load(tab + block1, mask=off_page < n1, other=0)
+    if PREMAPPED_IDS:
+        tl.static_assert(PACK_PAGE_IDS)
+        block0 = tl.load(ids0 + off_page * stride_tk)
+        block1 = tl.load(ids1 + off_page * stride_tk)
+        page0, page1 = block0, block1  # Unused in packed selection.
+        first_slot = shared
+    else:
+        first_slot = 0
+        block0 = tl.load(ids0 + (shared + off_page) * stride_tk, mask=off_page < n0, other=0)
+        block1 = tl.load(ids1 + (shared + off_page) * stride_tk, mask=off_page < n1, other=0)
+        page0 = tl.load(tab + block0, mask=off_page < n0, other=0)
+        page1 = tl.load(tab + block1, mask=off_page < n1, other=0)
 
-    if PACK_PAGE_IDS:
-        # The low nine bits hold one of at most 512 logical pages.
-        block0 = block0 | (page0 << 9)
-        block1 = block1 | (page1 << 9)
-    select = off_page == 0
+        if PACK_PAGE_IDS:
+            # The low nine bits hold one of at most 512 logical pages.
+            block0 = block0 | (page0 << 9)
+            block1 = block1 | (page1 << 9)
+    select = off_page == first_slot
     b0, g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS)
     b1, g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS)
     for j in range(n1):
@@ -212,7 +221,7 @@ def _c200_paired_prefill_direct(
         k1 = _pair_load_k(packed_k_ptr, g1, head, num_kv_heads)
         m0, l0, a0 = _pair_step(q0, k0, v0, b0, tl.where(j < n0, prefix + ix0, -1), seq, scale, m0, l0, a0)
         v1 = _pair_load_v(kv_cache_ptr, g1, head, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d)
-        select = off_page == j + 1
+        select = off_page == first_slot + j + 1
         next_b0, next_g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS)
         next_b1, next_g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS)
         m1, l1, a1 = _pair_step(q1, k1, v1, b1, prefix + ix1, seq, scale, m1, l1, a1)

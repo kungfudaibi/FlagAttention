@@ -61,6 +61,8 @@ def _gqa_sparse_common_prefix(
     BH: tl.constexpr,
     BD: tl.constexpr,
     CHECK_FOUR_SLOTS: tl.constexpr = False,
+    page_words=0,
+    WRITE_PAGE_WORDS: tl.constexpr = False,
 ):
     group = tl.program_id(0)
     head = tl.program_id(1)
@@ -87,10 +89,30 @@ def _gqa_sparse_common_prefix(
     count = 0
     limit = min(4, K)
     if CHECK_FOUR_SLOTS:
-        slots = tl.arange(0, 4)
+        if WRITE_PAGE_WORDS:
+            slots = tl.arange(0, 16)
+        else:
+            slots = tl.arange(0, 4)
         ids_base = ids + head * IH + (begin + local) * IQ
         firsts = tl.load(ids_base + slots * IK)
-        values = tl.load(ids_base + oq[:, None] * IQ + slots[None, :] * IK, mask=qvalid[:, None], other=-1)
+        id_ptrs = ids_base + oq[:, None] * IQ + slots[None, :] * IK
+        if WRITE_PAGE_WORDS:
+            full_tile = local + GQ <= length
+            if full_tile:
+                values = tl.load(id_ptrs)
+            else:
+                values = tl.load(id_ptrs, mask=qvalid[:, None], other=-1)
+            valid_slots = slots[None, :] < tl.minimum(K, (prefix_len + local + oq[:, None] + 128) // 128)
+            logical = tl.where(qvalid[:, None] & valid_slots, values, 0)
+            physical = tl.load(table + req * BT + logical)
+            packed = logical | (physical << 9)
+            dst = page_words + (begin + local + oq[:, None]) * K + slots[None, :]
+            if full_tile:
+                tl.store(dst, packed)
+            else:
+                tl.store(dst, packed, mask=qvalid[:, None])
+        else:
+            values = tl.load(id_ptrs, mask=qvalid[:, None], other=-1)
         differs = tl.sum((qvalid[:, None] & (values != firsts[None, :])).to(tl.int32), axis=0)
         exists = slots < tl.minimum(K, (prefix_len + local + 128) // 128)
         # Stop at the first missing or non-shared slot to preserve page order.
@@ -908,6 +930,66 @@ def minimax_m3_sparse_attn(
         and triton.cdiv(total_q, prefix_group) * num_kv_heads >= 64
         and total_q * num_heads * (head_dim + 2) * 4 <= 64 * 1024 * 1024
     )
+    grid = (
+        max_query_len,
+        num_kv_heads,
+        batch,
+    )
+
+    # The experimental packed-K path has been evaluated for this long-prefill
+    # workload. Grouped prefill has already returned above.
+    use_packed_k = (
+        use_shared_prefix
+        and gqa_group_size == 8
+        and head_dim == 128
+        and topk == 16
+        and max_query_len >= 1024
+        and kv_cache.shape[1] == num_kv_heads
+        and kv_cache.shape[2] == SPARSE_BLOCK_SIZE
+        and kv_cache.shape[3] >= 2 * head_dim
+        and os.environ.get("FLAG_ATTN_MSA_PACKED_K") == "1"
+    )
+    early_v_dma = use_packed_k or (
+        head_dim == 128
+        and block_size_h <= 8
+        and os.environ.get("FLAG_ATTN_MSA_EARLY_V_DMA") == "1"
+    )
+    eligible_tail_shape = (
+        use_packed_k
+        and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1"
+        and batch == num_kv_heads == 1
+        and total_q == max_query_len == 1024
+        and block_table.shape[1] in (128, 512)
+        and has_c200_topology(q.device)
+    )
+    balance_tail = eligible_tail_shape and block_table.shape[1] == 128
+
+    direct = _gqa_sparse_fwd_direct
+    compiler_options = {}
+    if eligible_tail_shape and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+        from triton.backends.enflame.compiler import GCUOptions
+
+        if "paired_sparse_prefill" in GCUOptions.__dataclass_fields__:
+            from .paired_direct import _c200_paired_prefill_direct
+
+            balance_tail = True
+            direct = _c200_paired_prefill_direct
+            compiler_options = {
+                "paired_sparse_prefill": True,
+                # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
+                "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
+            }
+    check_four_slots = (
+        os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+        and batch == num_kv_heads == 1 and total_q == max_query_len == 1024
+        and block_table.shape[1] in (128, 512) and topk == 16
+        and gqa_group_size == 8 and q.dtype == torch.bfloat16
+        and has_c200_topology(q.device)
+    )
+    write_page_words = check_four_slots and compiler_options.get("PACK_PAGE_IDS", False)
+    if write_page_words:
+        compiler_options["PREMAPPED_IDS"] = True
+    direct_ids = torch.empty(topk_idx.shape, dtype=torch.int32, device=q.device) if write_page_words else topk_idx
     partial = maximum = denom = counts = output
     if use_shared_prefix:
         partial = torch.empty(q.shape, device=q.device, dtype=torch.float32)
@@ -941,72 +1023,19 @@ def minimax_m3_sparse_attn(
             prefix_group,
             block_size_h,
             triton.next_power_of_2(head_dim),
-            CHECK_FOUR_SLOTS=(
-                os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
-                and batch == num_kv_heads == 1 and total_q == max_query_len == 1024
-                and block_table.shape[1] in (128, 512) and topk == 16
-                and gqa_group_size == 8 and q.dtype == torch.bfloat16
-                and has_c200_topology(q.device)
-            ),
+            CHECK_FOUR_SLOTS=check_four_slots,
+            page_words=direct_ids,
+            WRITE_PAGE_WORDS=write_page_words,
             num_warps=1,
             num_stages=1,
         )
 
-    grid = (
-        max_query_len,
-        num_kv_heads,
-        batch,
-    )
-
-    # The experimental packed-K path has been evaluated for this long-prefill
-    # workload. Grouped prefill has already returned above.
-    use_packed_k = (
-        use_shared_prefix
-        and gqa_group_size == 8
-        and head_dim == 128
-        and topk == 16
-        and max_query_len >= 1024
-        and kv_cache.shape[1] == num_kv_heads
-        and kv_cache.shape[2] == SPARSE_BLOCK_SIZE
-        and kv_cache.shape[3] >= 2 * head_dim
-        and os.environ.get("FLAG_ATTN_MSA_PACKED_K") == "1"
-    )
-    early_v_dma = use_packed_k or (
-        head_dim == 128
-        and block_size_h <= 8
-        and os.environ.get("FLAG_ATTN_MSA_EARLY_V_DMA") == "1"
-    )
     packed_k = (
         kv_cache[..., :head_dim].transpose(-1, -2).contiguous()
         if use_packed_k
         else output
     )
 
-    eligible_tail_shape = (
-        use_packed_k
-        and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1"
-        and batch == num_kv_heads == 1
-        and total_q == max_query_len == 1024
-        and block_table.shape[1] in (128, 512)
-        and has_c200_topology(q.device)
-    )
-    balance_tail = eligible_tail_shape and block_table.shape[1] == 128
-
-    direct = _gqa_sparse_fwd_direct
-    compiler_options = {}
-    if eligible_tail_shape and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
-        from triton.backends.enflame.compiler import GCUOptions
-
-        if "paired_sparse_prefill" in GCUOptions.__dataclass_fields__:
-            from .paired_direct import _c200_paired_prefill_direct
-
-            balance_tail = True
-            direct = _c200_paired_prefill_direct
-            compiler_options = {
-                "paired_sparse_prefill": True,
-                # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
-                "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
-            }
     if balance_tail:
         grid = (528, num_kv_heads, batch)
     direct[grid](
@@ -1014,7 +1043,7 @@ def minimax_m3_sparse_attn(
         kv_cache,
         output,  # unused BF16 k_scale placeholder
         output,  # unused BF16 v_scale placeholder
-        topk_idx,
+        direct_ids,
         output,
         block_table,
         cu_seqlens_q,
@@ -1038,9 +1067,9 @@ def minimax_m3_sparse_attn(
         0,  # stride_ks_t
         0,  # stride_vs_h
         0,  # stride_vs_t
-        topk_idx.stride(0),
-        topk_idx.stride(1),
-        topk_idx.stride(2),
+        direct_ids.stride(0),
+        direct_ids.stride(1),
+        direct_ids.stride(2),
         output.stride(0),
         output.stride(1),
         output.stride(2),
