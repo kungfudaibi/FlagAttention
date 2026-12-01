@@ -54,7 +54,7 @@ def _decode_block_size_h(args):
     return base
 ```
 
-相对基线 `2882a86` 合计 **+74 / −24 行，5 个 hunk**：除上面这个，其余四个都是候选 `1ebdeda` 原有的（`_decode_direct_output()` 提取、`topk_chunk_budget` 提取、两个测量臂 `chunk1_merge`/`nomerge2`、`skip_merge` 早返回）。逐一对照见 `raw/verify.log.txt` 的 `[provenance]` 与 §2。
+相对基线 `2882a86` 合计 **+81 / −23 行（1634 → 1692 行，净 +58），git 归为 5 个 hunk**：除上面这个，其余四个都是候选 `1ebdeda` 原有的（`_decode_direct_output()` 提取、`topk_chunk_budget` 提取、两个测量臂 `chunk1_merge`/`nomerge2`、`skip_merge` 早返回）。逐一对照见 `raw/verify.log.txt` 的 `[provenance]` 与 §2。
 
 **为什么必须改源码而不是传 launch 参数**：Triton 3.6.0 的 `Heuristics.run` 会用 `kwargs[v] = heur({...})` **覆盖**调用方传入的 `BLOCK_SIZE_H`，所以"只改一个 constexpr"必须在 heuristics 源头做，不能靠 kwargs。这条是本轮实验设计能成立的前提。
 
