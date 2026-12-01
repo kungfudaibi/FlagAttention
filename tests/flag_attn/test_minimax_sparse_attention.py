@@ -1043,3 +1043,36 @@ def test_c200_grouped_page_mask_high_bit(monkeypatch, q_len):
     expected[-3].fill_(1)
     expected[-1].fill_(0.5)
     assert torch.equal(out, expected)
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 page-parallel scoring")
+@pytest.mark.parametrize(("q_len", "page_groups"), [(128, 8), (512, 2)])
+def test_c200_short_prefill_score_pages(monkeypatch, q_len, page_groups):
+    from flag_attn.runtime.backend._enflame.msa import index_topk
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    if not has_c200_topology(torch.device(test_backend.device)):
+        pytest.skip("requires C200 topology")
+    seq_len = 4055
+    data = make_data((seq_len,), 1, 8, decode=False, prefix_lens=(seq_len - q_len,))
+    kernel = index_topk._index_block_score_kernel
+    grids = []
+
+    class RecordGrid:
+        def __getitem__(self, grid):
+            grids.append(grid)
+            return kernel[grid]
+
+    monkeypatch.setattr(index_topk, "_index_block_score_kernel", RecordGrid())
+    monkeypatch.setenv("FLAG_ATTN_MSA_SCORE_PAGE_MAJOR", "1")
+    scores = []
+    for enabled in ("0", "1"):
+        monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", enabled)
+        scores.append(minimax_m3_index_score(
+            data.idx_q, data.index_kv_cache, data.block_table, data.cu_q,
+            data.seq_lens, data.prefix_lens, q_len, 4096, 1,
+        )[0].cpu())
+    assert grids == [(q_len // 64, 1), (q_len // 64, 1, page_groups)]
+    visible = torch.arange(32)[None, :] <= (seq_len - q_len + torch.arange(q_len)[:, None]) // BLOCK
+    assert torch.equal(scores[0][visible], scores[1][visible])

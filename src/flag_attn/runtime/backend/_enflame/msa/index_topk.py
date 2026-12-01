@@ -66,20 +66,18 @@ def minimax_m3_index_score(
     BLOCK_SIZE_Q = 64
     grid_score = (triton.cdiv(max_query_len, BLOCK_SIZE_Q), batch * num_idx_heads)
     pages_per_program = 0
-    if (
-        page_major
-        and batch == num_idx_heads == 1
-        and total_q == max_query_len == 1024
-        and (
-            max_block == 128
-            or (max_block == 512 and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1")
-        )
-        and head_dim == 128
-        and idx_q.dtype == index_kv_cache.dtype == torch.bfloat16
-        and has_c200_topology(idx_q.device)
-    ):
-        pages_per_program = 32
-        grid_score += (triton.cdiv(max_block, pages_per_program),)
+    if page_major and batch == num_idx_heads == 1 and total_q == max_query_len and head_dim == 128:
+        if (total_q, max_block) == (1024, 128):
+            pages_per_program = 32
+        elif os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+            pages_per_program = {(128, 32): 4, (512, 32): 16, (1024, 512): 32}.get(
+                (total_q, max_block), 0
+            )
+    if pages_per_program:
+        if idx_q.dtype == index_kv_cache.dtype == torch.bfloat16 and has_c200_topology(idx_q.device):
+            grid_score += (triton.cdiv(max_block, pages_per_program),)
+        else:
+            pages_per_program = 0
     _index_block_score_kernel[grid_score](
         idx_q,
         index_kv_cache,
