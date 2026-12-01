@@ -951,7 +951,7 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, q_len, capacity, seq_len
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 page-major prefill TopK")
 @pytest.mark.parametrize(
     ("q_len", "pages", "start"),
-    [(1024, 32, 0), (4096, 32, 0), (1024, 128, 0), (1024, 512, 0), (1024, 512, 3)],
+    [(512, 32, 0), (1024, 32, 0), (4096, 32, 0), (1024, 128, 0), (1024, 512, 0), (1024, 512, 3)],
 )
 def test_c200_topk_masks_loaded_future_pages(monkeypatch, q_len, pages, start):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology
@@ -1020,14 +1020,14 @@ def test_c200_batch_prefix_stops_at_first_mismatch(monkeypatch):
 
 @pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 32-page grouped prefill")
-def test_c200_grouped_page_mask_high_bit(monkeypatch):
+@pytest.mark.parametrize("q_len", [512, 4096])
+def test_c200_grouped_page_mask_high_bit(monkeypatch, q_len):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology
 
     device = torch.device(test_backend.device)
     if not has_c200_topology(device):
         pytest.skip("requires C200 topology")
-    q_len = 4096
-    data = make_data((q_len,), 1, 8, decode=False, prefix_lens=(0,))
+    data = make_data((4096,), 1, 8, decode=False, prefix_lens=(4096 - q_len,))
     data.q.zero_()
     data.kv_cache.zero_()
     data.kv_cache[data.block_table[0, 31].item(), :, :, HEAD_DIM:].fill_(1)

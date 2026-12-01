@@ -896,7 +896,7 @@ def minimax_m3_sparse_attn(
         use_page_mask32 = (
             os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
             and batch == num_kv_heads == 1 and gqa_group_size == 8
-            and total_q == max_query_len == 4096 and block_table.shape[1] == 32
+            and total_q == max_query_len and max_query_len in (512, 4096) and block_table.shape[1] == 32
             and topk == 16 and has_c200_topology(q.device)
         )
         if use_page_mask32:

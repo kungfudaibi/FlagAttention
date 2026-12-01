@@ -20,7 +20,7 @@ from flag_attn.minimax_sparse_attention.index_topk import _index_block_score_ker
 from flag_attn.runtime.backend._enflame.utils import C200_PAIRED_PREFILL_SHAPES, SPARSE_BLOCK_SIZE, has_c200_topology, round_up
 
 
-C200_FULL_PAGE_TOPK_SHAPES = C200_PAIRED_PREFILL_SHAPES | {(1024, 32), (4096, 32)}
+C200_FULL_PAGE_TOPK_SHAPES = C200_PAIRED_PREFILL_SHAPES | {(512, 32), (1024, 32), (4096, 32)}
 
 
 # Preserve the portable score algorithm; specialize its launch on S60.
