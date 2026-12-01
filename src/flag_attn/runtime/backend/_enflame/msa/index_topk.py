@@ -20,6 +20,9 @@ from flag_attn.minimax_sparse_attention.index_topk import _index_block_score_ker
 from flag_attn.runtime.backend._enflame.utils import C200_PAIRED_PREFILL_SHAPES, SPARSE_BLOCK_SIZE, has_c200_topology, round_up
 
 
+C200_FULL_PAGE_TOPK_SHAPES = C200_PAIRED_PREFILL_SHAPES | {(1024, 32), (4096, 32)}
+
+
 # Preserve the portable score algorithm; specialize its launch on S60.
 @torch.no_grad()
 def minimax_m3_index_score(
@@ -957,7 +960,7 @@ def minimax_m3_index_topk(
             os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
             and batch == num_heads == 1
             and total_q == max_query_len
-            and (max_query_len, max_blocks) in C200_PAIRED_PREFILL_SHAPES and topk == 16
+            and (max_query_len, max_blocks) in C200_FULL_PAGE_TOPK_SHAPES and topk == 16
             and score.stride(1) == 1 and has_c200_topology(score.device)
         )
         if load_full_pages and max_blocks == 128:

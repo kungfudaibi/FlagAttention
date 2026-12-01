@@ -949,15 +949,17 @@ def test_c200_paired_prefill_partial_pages(monkeypatch, q_len, capacity, seq_len
 
 @pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 page-major prefill TopK")
-@pytest.mark.parametrize(("pages", "start"), [(128, 0), (512, 0), (512, 3)])
-def test_c200_topk_masks_loaded_future_pages(monkeypatch, pages, start):
+@pytest.mark.parametrize(
+    ("q_len", "pages", "start"),
+    [(1024, 32, 0), (4096, 32, 0), (1024, 128, 0), (1024, 512, 0), (1024, 512, 3)],
+)
+def test_c200_topk_masks_loaded_future_pages(monkeypatch, q_len, pages, start):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology
 
     device = torch.device(test_backend.device)
     if not has_c200_topology(device):
         pytest.skip("requires C200 topology")
-    q_len = 1024
-    prefix_len = 13 * BLOCK
+    prefix_len = min(13 * BLOCK, pages * BLOCK - q_len)
     page = torch.arange(pages)[:, None]
     visible = page <= (prefix_len + torch.arange(q_len)[None, :]) // BLOCK
     scores = torch.where(visible, (page % 4).float(), float("inf"))
