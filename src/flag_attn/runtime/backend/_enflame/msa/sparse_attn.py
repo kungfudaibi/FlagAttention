@@ -712,30 +712,47 @@ def _gqa_sparse_fwd_grouped8(
             tl.broadcast_to(selected_q[:, None], (GROUP_SIZE_Q, BLOCK_SIZE_H)),
             (BLOCK_SIZE_M,),
         )
-        qk_mask_flat = (
-            selected_rows[:, None]
-            & row_valid[:, None]
-            & (positions[None, :] <= row_abs[:, None])
-            & (positions[None, :] < seq_len)
-        )
-        qk = tl.where(qk_mask_flat, qk_dot * sm_scale_log2e, float("-inf"))
+        full_page = False
+        if PAGE_MASK32:
+            full_page = page_position + BLOCK_SIZE_K <= tl.minimum(seq_len, prefix_len + group_start + 1)
+        if full_page:
+            # All tokens on the page precede the first query in the group.
+            # Apply the per-query page selection after reducing the logits.
+            active = selected_rows & row_valid
+            logits = qk_dot * sm_scale_log2e
+            next_max = tl.maximum(m_i, tl.max(logits, axis=1))
+            m_ij = tl.where(active, next_max, m_i)
+            alpha = tl.where(m_i > float("-inf"), tl.exp2(m_i - m_ij), 0.0)
+            # Clear every probability bit for an unselected row, including
+            # NaNs from K pages selected only by another query in the group.
+            probabilities = tl.exp2(logits - next_max[:, None])
+            row_bits = tl.where(active, -1, 0)
+            p = (probabilities.to(tl.int32, bitcast=True) & row_bits[:, None]).to(tl.float32, bitcast=True)
+        else:
+            qk_mask_flat = (
+                selected_rows[:, None]
+                & row_valid[:, None]
+                & (positions[None, :] <= row_abs[:, None])
+                & (positions[None, :] < seq_len)
+            )
+            qk = tl.where(qk_mask_flat, qk_dot * sm_scale_log2e, float("-inf"))
 
-        m_ij = tl.maximum(
-            m_i,
-            tl.max(qk, axis=1),
-        )
+            m_ij = tl.maximum(
+                m_i,
+                tl.max(qk, axis=1),
+            )
 
-        alpha = tl.where(
-            m_i > float("-inf"),
-            tl.exp2(m_i - m_ij),
-            0.0,
-        )
+            alpha = tl.where(
+                m_i > float("-inf"),
+                tl.exp2(m_i - m_ij),
+                0.0,
+            )
 
-        p = tl.where(
-            qk_mask_flat,
-            tl.exp2(qk - m_ij[:, None]),
-            0.0,
-        )
+            p = tl.where(
+                qk_mask_flat,
+                tl.exp2(qk - m_ij[:, None]),
+                0.0,
+            )
         l_ij = tl.sum(p, axis=1)
 
         acc_o = acc_o * alpha[:, None]

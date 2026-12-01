@@ -1076,3 +1076,42 @@ def test_c200_short_prefill_score_pages(monkeypatch, q_len, page_groups):
     assert grids == [(q_len // 64, 1), (q_len // 64, 1, page_groups)]
     visible = torch.arange(32)[None, :] <= (seq_len - q_len + torch.arange(q_len)[:, None]) // BLOCK
     assert torch.equal(scores[0][visible], scores[1][visible])
+
+
+@pytest.mark.minimax_m3_sparse_attn
+@pytest.mark.skipif(test_backend.device != "gcu", reason="C200 grouped prefill causal boundary")
+def test_c200_grouped_page_crosses_first_query(monkeypatch):
+    from flag_attn.runtime.backend._enflame.utils import has_c200_topology
+
+    if not has_c200_topology(torch.device(test_backend.device)):
+        pytest.skip("requires C200 topology")
+    seq_len, q_len = 4055, 512
+    prefix = seq_len - q_len
+    data = make_data((seq_len,), 1, 8, decode=False, prefix_lens=(prefix,))
+    data.q.zero_()
+    data.kv_cache.zero_()
+    # Page 28 becomes visible partway through a query group. Its values
+    # are one, so the output equals its share of all selected visible tokens.
+    data.kv_cache[data.block_table[0, 28].item(), :, :, HEAD_DIM:].fill_(1)
+    ids = torch.full((1, q_len, 16), -1, dtype=torch.int32)
+    ids[0, ::2, 0] = 0
+    ids[0, 1::3, 1] = 28
+    ids[0, 1::3, 2] = 28
+    rows = torch.arange(q_len)
+    ones = (prefix + rows + 1 - 28 * BLOCK).clamp(0, BLOCK) * (rows % 3 == 1)
+    count = ones + BLOCK * (rows % 2 == 0)
+    expected = (ones / count.clamp_min(1)).to(torch.bfloat16)
+    monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")
+    out = torch.full_like(data.q, float("nan"))
+    minimax_m3_sparse_attn(data.q, data.kv_cache, ids.to(data.q.device), data.block_table,
+                           data.cu_q, data.seq_lens, data.prefix_lens, q_len, 1, data.sm_scale, out)
+    torch.testing.assert_close(out.cpu(), expected[:, None, None].expand_as(out), rtol=0, atol=1.0 / 256)
+    # Other queries in the same group select a page with non-finite K.
+    # Its logits must have zero weight on rows that did not select it.
+    data.kv_cache[data.block_table[0, 26].item(), :, :, :HEAD_DIM].fill_(float("nan"))
+    ids[0, ::4, 3] = 26
+    minimax_m3_sparse_attn(data.q, data.kv_cache, ids.to(data.q.device), data.block_table,
+                           data.cu_q, data.seq_lens, data.prefix_lens, q_len, 1, data.sm_scale, out)
+    finite_rows = rows % 4 != 0
+    torch.testing.assert_close(out.cpu()[finite_rows], expected[finite_rows, None, None].expand(
+        -1, out.shape[1], out.shape[2]), rtol=0, atol=1.0 / 256)
