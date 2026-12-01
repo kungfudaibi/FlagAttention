@@ -1043,6 +1043,8 @@ def minimax_m3_sparse_attn(
             compiler_options = {
                 "paired_sparse_prefill": True,
                 "LINEAR_PAIRS": max_query_len > 1024,
+                "MAX_REDUCE_PAGE_IDS": (max_query_len, block_table.shape[1]) == (1024, 128)
+                and kv_cache.shape[0] <= (1 << 22),
                 # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
                 "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
             }

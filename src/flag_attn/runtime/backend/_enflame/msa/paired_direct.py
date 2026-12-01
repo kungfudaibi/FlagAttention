@@ -54,8 +54,12 @@ def _pair_store(out, l, a, SH: tl.constexpr, SD: tl.constexpr):
 
 
 @triton.jit
-def _pair_page_info(blocks, pages, select, PACKED: tl.constexpr):
-    block = tl.sum(tl.where(select, blocks, 0), 0)
+def _pair_page_info(blocks, pages, select, PACKED: tl.constexpr, MAX_REDUCE: tl.constexpr):
+    if MAX_REDUCE:
+        # Only one lane contains the selected packed word. The final lookahead is unused.
+        block = tl.max(tl.where(select, blocks, -2147483648), 0)
+    else:
+        block = tl.sum(tl.where(select, blocks, 0), 0)
     if PACKED:
         return block & 511, block >> 9
     return block, tl.sum(tl.where(select, pages, 0), 0)
@@ -124,6 +128,7 @@ def _c200_paired_prefill_direct(
     PACK_PAGE_IDS: tl.constexpr = False,
     PREMAPPED_IDS: tl.constexpr = False,
     LINEAR_PAIRS: tl.constexpr = False,
+    MAX_REDUCE_PAGE_IDS: tl.constexpr = False,
 ):
     # Each program advances two queries, with a runtime residual page count per query.
     launch_id = tl.program_id(0)
@@ -217,8 +222,8 @@ def _c200_paired_prefill_direct(
             block0 = block0 | (page0 << 9)
             block1 = block1 | (page1 << 9)
     select = off_page == first_slot
-    b0, g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS)
-    b1, g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS)
+    b0, g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
+    b1, g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
     for j in range(n1):
         k0, v0 = _pair_load(
             packed_k_ptr, kv_cache_ptr, g0, head, num_kv_heads, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d
@@ -227,8 +232,8 @@ def _c200_paired_prefill_direct(
         m0, l0, a0 = _pair_step(q0, k0, v0, b0, tl.where(j < n0, prefix + ix0, -1), seq, scale, m0, l0, a0)
         v1 = _pair_load_v(kv_cache_ptr, g1, head, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d)
         select = off_page == first_slot + j + 1
-        next_b0, next_g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS)
-        next_b1, next_g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS)
+        next_b0, next_g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
+        next_b1, next_g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
         m1, l1, a1 = _pair_step(q1, k1, v1, b1, prefix + ix1, seq, scale, m1, l1, a1)
         b0, b1, g0, g1 = next_b0, next_b1, next_g0, next_g1
     _pair_store(o_ptr + (begin + ix0) * stride_on + head * 8 * stride_oh, l0, a0, stride_oh, stride_od)
