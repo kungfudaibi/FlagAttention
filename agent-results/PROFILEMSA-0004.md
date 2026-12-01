@@ -2,8 +2,14 @@
 
 - **日期**：2026-12-01
 - **开发起点**：`2882a861cdd4826d76d0ef2f7b98a8f644f8718b`（分支 `agent/enflame-profilemsa-0004`，无 remote，未 push / 未开 PR / 未 merge）
-- **本轮 HEAD**：`1e6fa82`（源码 + harness）→ `06c7427`（`--shape` 修正）→ `7fe1ff6`（raw 与来源重跑驱动）→ `943baa4`（报告 + 证据）→ `8647555`（配置命令复跑）→ `5842902`（报告勘误）→ `298ecb1`（检查适用性说明）；全部在 `agent/enflame-profilemsa-0004` 上
-- **检查适用性**：正式 `--verify` / `--benchmark` 按调度器配置命令跑在 `943baa4`；此后 `8647555`、`5842902`、`298ecb1` 只改 `agent-results/` 下的文档与日志，`src/.../sparse_attn.py` 仍是 `d9ff9789…`、`profilemsa-0004_check.py` 仍是 `415521fd…`，与 `943baa4` 逐字节相同（`git show 943baa4:<path> | sha256sum` 已核）。故该两条 PASS 对本 HEAD 依然成立。
+- **提交链**（`2882a86..HEAD`，全部在 `agent/enflame-profilemsa-0004` 上）：
+  - `1e6fa82` 源码（唯一 hunk）+ harness
+  - `06c7427` 原入口 `--shape` 调用修正
+  - `7fe1ff6` 16 进程正式日志 + 0003 来源重跑驱动
+  - `943baa4` 报告 + 全部 raw 证据 ← **正式 `--verify` / `--benchmark` 跑在此 SHA**
+  - `8647555` 配置命令复跑日志；`5842902` 报告勘误；`298ecb1` 检查适用性说明
+  - 其后只有报告文字修订（不再触碰 `src/` 与 harness）
+- **检查适用性**：`src/.../sparse_attn.py` 仍是 `d9ff9789…`、`profilemsa-0004_check.py` 仍是 `415521fd…`，与 `943baa4` 逐字节相同（`git show 943baa4:<path> | sha256sum` 已核）；`git diff --stat 943baa4..HEAD` 只含 `agent-results/` 下的文档与日志。故该两条 PASS 对当前 HEAD 依然成立。
 - **工作区**：`.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1`
 - **设备**：仅 GCU 5（PCI `0000:83:00.0`，UUID `TS9B37120204`，SN `A0D5460520864`，`sip_count=24`，`multi_processor_count=2`，cpu affinity `128-255`），全程 `taskset -c 160-191`
 - **软件**：`/flagos/bin/python` 3.12.13、torch 2.10.0+cpu、torch_gcu 2.10.0+3.7.20260408、Triton 3.6.0、EFSMI 1.10.6
