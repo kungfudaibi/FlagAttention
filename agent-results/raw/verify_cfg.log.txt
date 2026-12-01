@@ -1,0 +1,74 @@
+[W1201 13:17:02.228112508 gcu_caching_allocator.cpp:2944] Warning: [GCU Allocator] Static initialization: PYTORCH_GCU_ALLOC_CONF="(not set, using default)", selected_backend=native (function BackendStaticInitializer)
+[device] {"device": 5, "pci": "0000:83:00.0", "uuid": "TS9B37120204", "sn": "A0D5460520864", "efsmi_row": "5 A0D5460520864 N/A 1ea0:2a22 0000:83:00.0 128-255 TS9B37120204", "sip_count": 24, "multi_processor_count": 2, "torch": "2.10.0+cpu", "torch_gcu": "2.10.0+3.7.20260408", "python": "3.12.13", "gate": {"pmon_rows_all_devices": [{"pid": 984110, "mem_pct": "0.2", "cmd": "/flagos/bin/python -c import sys,runpy,torch,torch_gcu; torch.gcu.set_device(5); assert torch.gcu.current_device()==5; sys.argv[:]=[\"agent-results/profilemsa-0004_check.py\",sys.argv[1]]; runpy.run_path(\"agent-results/profilemsa-0004_check.py\",run_name=\"__main__\") --verify"}], "usage_window": {"samples": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max_pct": 0.0, "n": 10}, "device_idle": true, "pmon_is_device_scoped": false, "note": "efsmi 1.10.6 `pmon -i N` lists every device's processes regardless of N (verified: the same PIDs appear under -i 2, -i 3 and -i 5), so pmon rows are recorded as context and the occupancy gate is the sampled per-device USAGE of GCU 5"}}
+[device-occupancy] [{"pid": 984110, "mem_pct": "0.2", "cmd": "/flagos/bin/python -c import sys,runpy,torch,torch_gcu; torch.gcu.set_device(5); assert torch.gcu.current_device()==5; sys.argv[:]=[\"agent-results/profilemsa-0004_check.py\",sys.argv[1]]; runpy.run_path(\"agent-results/profilemsa-0004_check.py\",run_name=\"__main__\") --verify"}]
+[env] {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_PACKED_K": null, "FLAG_ATTN_MSA_PHYS_PAGE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null, "TRITON_CACHE_DIR": "/tmp/pm4-formal-check", "PYTHONPATH": "/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1/src:/workspace/agent-workspaces/msa-stage-profile/.cache/agent-workspaces/msa-physical-pages-fb664f8/.cache/profile-workspaces/profilemsa-0004-6edf1c829b-r1:/opt/flagtree", "PROFILEMSA_PARENT_PID": null}
+[provenance] {"bench_entry_sha256": "8bde62b1c625601e0c086a8a7ab240aec869d5a5335238ead3d30ec2643afdc7", "git_branch": "agent/enflame-profilemsa-0004", "git_head": "943baa4233bbe6799f8203c2fe294facd017f6f6", "git_status_porcelain": "", "source_path": "src/flag_attn/runtime/backend/_enflame/msa/sparse_attn.py", "source_sha256": "d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb"}
+...................                                                      [100%]
+=============================== warnings summary ===============================
+../../../../../../../../../flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389
+  /flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+      *************************************************************************************************************
+      The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+      The backend in torch.distributed.init_process_group set to eccl now..
+      The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+      The device parameters have been replaced with gcu in the function below:
+      torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+      *************************************************************************************************************
+      
+    warnings.warn(msg, ImportWarning)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+19 passed, 1 warning in 461.33s (0:07:41)
+[pytest] test_minimax_sparse_attention.py exit 0
+.........................                                                [100%]
+=============================== warnings summary ===============================
+../../../../../../../../../flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: 14 warnings
+  /flagos/lib/python3.12/site-packages/torch/jit/_script.py:362: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+25 passed, 14 warnings in 6.52s
+[pytest] test_minimax_benchmark_compat.py exit 0
+
+
+
+
+[decode-shape] B=1 Q=1 S=4096 KVH=16 QH=96 q=[1, 96, 128] kv=[32, 16, 128, 256] kv_sha=7599f39b13143c12 q_sha=8a66ef965f4463ee topk_sha=22a3d1d977668712 ref_absmax=0.0396083 tol=0.020792
+
+
+
+
+[decode-head] finite=True max_abs_err_vs_fp64=0.000200298 rel=0.00506 tol=0.02079 repeat_bitwise=True sha=08d48c0e39f8b6e794beb4a312385515c34153634ac1390f7edad932ae0fad35
+
+
+[decode-cand_h8] finite=True max_abs_err_vs_fp64=0.000148773 rel=0.00376 tol=0.02079 repeat_bitwise=True sha=b1b9fc33c1db7024a6ed7a14b61b30adb75461323ada0b6f7de3062670c0aecb
+
+
+[decode-cand_h16] finite=True max_abs_err_vs_fp64=0.000148773 rel=0.00376 tol=0.02079 repeat_bitwise=True sha=b1b9fc33c1db7024a6ed7a14b61b30adb75461323ada0b6f7de3062670c0aecb
+
+
+
+
+[decode-chunk1_merge] finite=True max_abs_err_vs_fp64=0.000148773 rel=0.00376 tol=0.02079 repeat_bitwise=True sha=b1b9fc33c1db7024a6ed7a14b61b30adb75461323ada0b6f7de3062670c0aecb
+[decode-drift] {"cand_h16_vs_cand_h8": {"bitwise_equal": true, "max_abs": 0.0}, "cand_h16_vs_head": {"bitwise_equal": false, "max_abs": 0.00024414}, "cand_h8_vs_head": {"bitwise_equal": false, "max_abs": 0.00024414}, "chunk1_merge_vs_head": {"bitwise_equal": false, "max_abs": 0.00024414}}
+[decode-nomerge2] finite=True max_abs_err_vs_fp64=0.0791591 rel=2 valid_result=False
+[dispatch-head] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 16, "DIRECT_OUTPUT": false, "NUM_TOPK_CHUNKS": 2, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [2, 16], "kernel": "_gqa_sparse_decode_kernel_enflame", "num_stages": 1, "num_warps": 1}, {"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 2, "DIRECT_OUTPUT": null, "NUM_TOPK_CHUNKS": 2, "USE_FP8": null, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [1, 48], "kernel": "_merge_topk_attn_heads_kernel_enflame", "num_stages": 1, "num_warps": 1}]
+[dispatch-cand_h8] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 8, "DIRECT_OUTPUT": true, "NUM_TOPK_CHUNKS": 1, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": "1", "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [1, 16], "kernel": "_gqa_sparse_decode_kernel_enflame", "num_stages": 1, "num_warps": 1}]
+[dispatch-cand_h16] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 16, "DIRECT_OUTPUT": true, "NUM_TOPK_CHUNKS": 1, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": "1", "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": "16", "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [1, 16], "kernel": "_gqa_sparse_decode_kernel_enflame", "num_stages": 1, "num_warps": 1}]
+[dispatch-chunk1_merge] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 16, "DIRECT_OUTPUT": false, "NUM_TOPK_CHUNKS": 1, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": "chunk1_merge", "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [1, 16], "kernel": "_gqa_sparse_decode_kernel_enflame", "num_stages": 1, "num_warps": 1}, {"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 2, "DIRECT_OUTPUT": null, "NUM_TOPK_CHUNKS": 1, "USE_FP8": null, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": "chunk1_merge", "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [1, 48], "kernel": "_merge_topk_attn_heads_kernel_enflame", "num_stages": 1, "num_warps": 1}]
+[dispatch-nomerge2] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 16, "DIRECT_OUTPUT": false, "NUM_TOPK_CHUNKS": 2, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": "nomerge2", "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [2, 16], "kernel": "_gqa_sparse_decode_kernel_enflame", "num_stages": 1, "num_warps": 1}]
+[dispatch-decode] head(chunks=2,h=16,merge=True) h8(chunks=1,h=8,merge=False) h16(chunks=1,h=16,merge=False) single_var=True chunk1_merge(merge=True) nomerge2(chunks=2,merge=False)
+
+
+
+
+[dispatch-offscope] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 8, "DIRECT_OUTPUT": true, "NUM_TOPK_CHUNKS": 1, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": "16", "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [1, 16], "kernel": "_gqa_sparse_decode_kernel_enflame", "num_stages": 1, "num_warps": 1}]
+
+
+
+
+
+
+[dispatch-prefill] [{"BLOCK_SIZE_D": 128, "BLOCK_SIZE_H": 8, "DIRECT_OUTPUT": null, "NUM_TOPK_CHUNKS": null, "USE_FP8": false, "env_at_launch": {"FLAG_ATTN_MSA_DECODE_DIRECT_BUDGET": null, "FLAG_ATTN_MSA_DECODE_EXPERIMENT": null, "FLAG_ATTN_MSA_DECODE_HEAD_TILE": null, "FLAG_ATTN_MSA_EARLY_V_DMA": null}, "grid": [8192, 16, 1], "kernel": "_gqa_sparse_fwd_direct", "num_stages": 1, "num_warps": 1}]
+[verify-checks] pytest_ok=True decode_arms=True decode_drift=True dispatch_head=True dispatch_h8=True dispatch_h16=True single_variable=True dispatch_chunk1=True dispatch_nomerge2=True dispatch_offscope=True dispatch_prefill=True
+[verify] PASS

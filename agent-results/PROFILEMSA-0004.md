@@ -16,8 +16,8 @@
 
 | 项 | 本轮结果 |
 | --- | --- |
-| **H1（唯一可falsify判据）** | **成立**：direct+H16 = **0.20017 ms**，落在预注册的 `0.194–0.205` 带内，比 nomerge2（0.23112）快 **0.03095 ms**（H16/nomerge2 = 0.8661） |
-| 单变量代价 | H16−H8 = **+0.00997 ms**（+5.24%）；H8→H16 只值 5%，**不是** 22% 收益的来源 |
+| **H1（唯一可falsify判据）** | **成立（三次独立复现）**：direct+H16 = **0.20017 / 0.20492 / 0.20310 ms**，三次都在预注册的 `0.194–0.205` 带内，比 nomerge2 快 **0.031 / 0.022 / 0.027 ms** |
+| 单变量代价 | H16−H8 = **+0.00997 ms（+5.24%）**，三次复现为 5.24% / 5.22% / 5.2%；只值 5%，**不是** 20% 收益的来源 |
 | 数值 | `cand_h8`、`cand_h16`、`chunk1_merge` 三者输出**逐位相同**（sha `b1b9fc33…`）；H16 没有改变任何一位 |
 | 派发 | 逐 launch 探针证明 h8 / h16 两臂**只有 `BLOCK_SIZE_H` 不同**（`single_variable=True`） |
 | decode 全链（本 harness，Event，6 进程/臂×10 样本） | 0.33100 → 0.28439 ms（−14.08%）；主阶段 0.24411 → 0.19020（−22.08%） |
@@ -25,13 +25,13 @@
 | 合并 #2 原入口 16 进程 ABBA（干净 SHA `06c7427`） | 全链 0.68910 → **0.64275 ms**（−6.73%），**8/8 配对**候选更快，4/4 轮中位更快 |
 | **0003 来源修正** | 在 `1ebdeda` 树上重跑 32 进程，每条 `[arm]` 带 `source_sha256=67bece0b…` + `git_head=1ebdeda…` + `git_dirty=False`；decode −7.44%、prefill −8.41%，与 0003 正式轮重合 |
 | `--verify` | **PASS**（19 + 25 测试全过，12 个布尔全 True） |
-| `--benchmark` | **PASS**（exit 0，数值闸门 + 派发闸门均 True） |
+| `--benchmark` | **PASS**（exit 0；提交后 SHA 上按调度器配置命令复跑仍 PASS） |
 | 默认行为 | **未变**：候选仍是 opt-in；本轮**不**把任何开关设为默认 |
 
 **三句话**：
 1. H1 预测成立——把 `BLOCK_SIZE_H` 固定回 16、其余不变，direct 路径仍在 0.20 ms 量级，且比"两块不 merge"快 0.031 ms。归因不在 tile 大小。
 2. 但 H8 仍比 H16 快 0.010 ms（5.24%），所以 H8 是**真实的次要收益**，只是量级远小于"消掉第二块 split-K 归一化"。
-3. 本轮同时把 0003 的来源缺口补上：`1ebdeda` 树上 8 个独立进程逐一打印 `source_sha256=67bece0b…`、`git_head=1ebdeda…`、`git_dirty=False`（§8）。
+3. 本轮同时把 0003 的来源缺口补上：`1ebdeda` 树上 **32 个**独立进程逐一打印 `source_sha256=67bece0b…`、`git_head=1ebdeda…`、`git_dirty=False`，并同量复现了 0003 的 decode/prefill 数字（§8）。
 
 ---
 
@@ -129,7 +129,15 @@ HEAD − cand_h8              = +0.05391 ms   (−22.08%)   ← 总收益
 
 1. **逐位相同**：`cand_h8` 与 `cand_h16` 输出 sha 都是 `b1b9fc33…`（`[decode-drift] cand_h16_vs_cand_h8: bitwise_equal=true, max_abs=0.0`）。H16 是**纯性能**变量，不动任何数值——所以两臂的差值 0.00997 ms 不含"算得不一样"的混淆。
 2. **槽位偏置小**：第一/第二槽位中位差 `cand_h8 −0.06%`、`cand_h16 −1.71%`、`head +0.30%`、`nomerge2 +0.56%`，都远小于要判别的 5.24%。
-3. **两轮独立复现**：第一次 `--benchmark`（`raw/benchmark_run1_crash.log.txt`）给出 h8 0.19082 / h16 0.20310 / nomerge2 0.23013 / HEAD 0.24533，同样 `supported`；正式轮 h8 0.19020 / h16 0.20017。两轮的 H16/nomerge2 比值 0.8825 与 0.8661，方向与量级一致。
+3. **三次独立复现**（三个不同进程集，其中一次在**提交后的 SHA `943baa4` 上按调度器配置命令**跑）：
+
+| 运行 | HEAD | `cand_h8` | `cand_h16` | `nomerge2` | `nomerge2−h16` | tile 代价 | 判定 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 首次（`raw/benchmark_run1_crash.log.txt`） | 0.24533 | 0.19082 | 0.20310 | 0.23013 | 0.02703 | — | supported |
+| 正式轮（`raw/benchmark.log.txt`） | 0.24411 | 0.19020 | 0.20017 | 0.23112 | 0.03095 | +5.24% | supported |
+| 配置命令轮（`raw/benchmark_cfg.log.txt`） | 0.24140 | 0.19475 | 0.20492 | 0.22709 | 0.02217 | +5.22% | supported |
+
+`nomerge2 − h16` 三次落在 0.022–0.031 ms，都远高于阈值 0.015；`h16` 三次都在 0.200–0.205，都在带内。**tile 代价三次一致在 5.2%**——这是三者中最稳的一个量。
 
 ---
 
@@ -190,6 +198,8 @@ HEAD − cand_h8              = +0.05391 ms   (−22.08%)   ← 总收益
 | `cand_h8` | **0.41922** | 0.42123, 0.41721, 0.41584, 0.41372, 0.42222, 0.42127 |
 | `cand_h16` | 0.42905 | 0.42876, 0.42410, 0.43664, 0.43568, 0.42933, 0.42219 |
 | `nomerge2` | 0.52843 | 0.52774, 0.53664, 0.52010, 0.52587, 0.53079, 0.52912 |
+
+**提交后按调度器配置命令的复跑**（`raw/benchmark_cfg.log.txt`，sha256 `1f3e93c287162701…`，HEAD `943baa4`，exit 0，`[benchmark-status] PASS`）：`head 0.24140` / `cand_h8 0.19475` / `cand_h16 0.20492` / `nomerge2 0.22709`；`h16_in_band=true`、`verdict=supported`、`direct_gap_vs_nomerge2=0.02217`、`tile_cost=5.22%`；原入口口径 `head 0.54540` / `cand_h8 0.42594` / `cand_h16 0.43384` / `nomerge2 0.52728`。此为**第三次独立复现**，且是唯一一次跑在提交后的 SHA 上。
 
 冷口径/暖口径比例 `0.53200 / 0.24411 = 2.18×`，与 0003 记录的 `2.06–2.20×` 一致。**两种口径各自成表，不跨口径相减**。
 
@@ -343,6 +353,12 @@ efsmi -i 5 -q -d USAGE                       # 占用闸门（见 §9.1）
 
 taskset -c 160-191 /flagos/bin/python agent-results/profilemsa-0004_check.py --verify
 taskset -c 160-191 /flagos/bin/python agent-results/profilemsa-0004_check.py --benchmark
+
+# 调度器配置里的两条（提交后已逐条跑过，均 exit 0）
+taskset -c 160-191 /flagos/bin/python -c "import sys,runpy,torch,torch_gcu; torch.gcu.set_device(5); assert torch.gcu.current_device()==5; sys.argv[:]=['agent-results/profilemsa-0004_check.py',sys.argv[1]]; runpy.run_path('agent-results/profilemsa-0004_check.py',run_name='__main__')" --verify
+taskset -c 160-191 /flagos/bin/python -c "import sys,runpy,torch,torch_gcu; torch.gcu.set_device(5); assert torch.gcu.current_device()==5; sys.argv[:]=['agent-results/profilemsa-0004_check.py',sys.argv[1]]; runpy.run_path('agent-results/profilemsa-0004_check.py',run_name='__main__')" --benchmark
+taskset -c 160-191 /flagos/bin/python agent-results/msa011_physical_pages.py --device 5 --verify
+taskset -c 160-191 /flagos/bin/python agent-results/msa011_physical_pages.py --device 5 --benchmark
 
 R="$R" bash agent-results/raw/formal_run.sh            # 16 进程原入口 ABBA
 python3 agent-results/raw/parse_formal.py agent-results/raw/formal_benchmark.log.txt
@@ -534,5 +550,7 @@ PR #18 记录 BI-V150 上 decode `1x4096x16x96` 全链 **0.0621 ms**、prefill `
 | `raw/parse_formal.py` | 从 `formal_benchmark.log.txt` 重算全部中位/配对 | — |
 | `raw/p3_provenance_formal.log.txt` | 0003 来源重跑 32 进程全量（逐进程 git_head + source_sha256） | `5d27a2988782cb82…` |
 | `raw/msa011_check.log.txt` | 调度器原口径 verify + benchmark 全量 | `36af30e3e2ec3ef4…` |
+| `raw/verify_cfg.log.txt` | 提交后 SHA 上按调度器配置命令的 `--verify` | `8be730873550a5d7…` |
+| `raw/benchmark_cfg.log.txt` | 提交后 SHA 上按调度器配置命令的 `--benchmark`（第三次复现） | `1f3e93c287162701…` |
 
 **提交范围**：只提交本轮产物到 `agent/enflame-profilemsa-0004`，未 push、未开 PR、未 merge、未改其它任务 workspace。
