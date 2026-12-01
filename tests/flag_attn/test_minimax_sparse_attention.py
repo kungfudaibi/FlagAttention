@@ -1080,25 +1080,27 @@ def test_c200_short_prefill_score_pages(monkeypatch, q_len, page_groups):
 
 @pytest.mark.minimax_m3_sparse_attn
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 grouped prefill causal boundary")
-def test_c200_grouped_page_crosses_first_query(monkeypatch):
+@pytest.mark.parametrize("q_len", [128, 512])
+def test_c200_grouped_page_crosses_first_query(monkeypatch, q_len):
     from flag_attn.runtime.backend._enflame.utils import has_c200_topology
 
     if not has_c200_topology(torch.device(test_backend.device)):
         pytest.skip("requires C200 topology")
-    seq_len, q_len = 4055, 512
+    seq_len = 4055
     prefix = seq_len - q_len
+    crossing_page = prefix // BLOCK + 1
     data = make_data((seq_len,), 1, 8, decode=False, prefix_lens=(prefix,))
     data.q.zero_()
     data.kv_cache.zero_()
-    # Page 28 becomes visible partway through a query group. Its values
+    # This page becomes visible partway through a query group. Its values
     # are one, so the output equals its share of all selected visible tokens.
-    data.kv_cache[data.block_table[0, 28].item(), :, :, HEAD_DIM:].fill_(1)
+    data.kv_cache[data.block_table[0, crossing_page].item(), :, :, HEAD_DIM:].fill_(1)
     ids = torch.full((1, q_len, 16), -1, dtype=torch.int32)
     ids[0, ::2, 0] = 0
-    ids[0, 1::3, 1] = 28
-    ids[0, 1::3, 2] = 28
+    ids[0, 1::3, 1] = crossing_page
+    ids[0, 1::3, 2] = crossing_page
     rows = torch.arange(q_len)
-    ones = (prefix + rows + 1 - 28 * BLOCK).clamp(0, BLOCK) * (rows % 3 == 1)
+    ones = (prefix + rows + 1 - crossing_page * BLOCK).clamp(0, BLOCK) * (rows % 3 == 1)
     count = ones + BLOCK * (rows % 2 == 0)
     expected = (ones / count.clamp_min(1)).to(torch.bfloat16)
     monkeypatch.setenv("FLAG_ATTN_MSA_PAIRED_DIRECT", "1")

@@ -509,6 +509,7 @@ def _gqa_sparse_fwd_grouped8(
     PAGE_MASK32: tl.constexpr = False,
 ):
     """Process a small query group using the union of its selected pages."""
+    TOKEN_AXIS: tl.constexpr = 0 if PAGE_MASK32 and GROUP_SIZE_Q == 8 else 1
     BLOCK_SIZE_M: tl.constexpr = GROUP_SIZE_Q * BLOCK_SIZE_H
     NUM_CANDIDATES: tl.constexpr = GROUP_SIZE_Q * BLOCK_TOPK
 
@@ -704,10 +705,10 @@ def _gqa_sparse_fwd_grouped8(
             padding_option="zero",
         )
 
-        qk_dot = tl.dot(
-            q,
-            tl.trans(k),
-        )
+        if TOKEN_AXIS == 0:
+            qk_dot = tl.dot(k, tl.trans(q))
+        else:
+            qk_dot = tl.dot(q, tl.trans(k))
         selected_rows = tl.reshape(
             tl.broadcast_to(selected_q[:, None], (GROUP_SIZE_Q, BLOCK_SIZE_H)),
             (BLOCK_SIZE_M,),
@@ -721,17 +722,17 @@ def _gqa_sparse_fwd_grouped8(
             active = selected_rows & row_valid
             logits = qk_dot * sm_scale_log2e
             if sm_scale_log2e > 0.0 and sm_scale_log2e < float("inf"):
-                page_max = tl.max(qk_dot, axis=1) * sm_scale_log2e
+                page_max = tl.max(qk_dot, axis=TOKEN_AXIS) * sm_scale_log2e
             else:
-                page_max = tl.max(logits, axis=1)
+                page_max = tl.max(logits, axis=TOKEN_AXIS)
             next_max = tl.maximum(m_i, page_max)
             m_ij = tl.where(active, next_max, m_i)
             alpha = tl.where(m_i > float("-inf"), tl.exp2(m_i - m_ij), 0.0)
             # Clear every probability bit for an unselected row, including
             # NaNs from K pages selected only by another query in the group.
-            probabilities = tl.exp2(logits - next_max[:, None])
+            probabilities = tl.exp2(logits - tl.expand_dims(next_max, TOKEN_AXIS))
             row_bits = tl.where(active, -1, 0)
-            p = (probabilities.to(tl.int32, bitcast=True) & row_bits[:, None]).to(tl.float32, bitcast=True)
+            p = (probabilities.to(tl.int32, bitcast=True) & tl.expand_dims(row_bits, TOKEN_AXIS)).to(tl.float32, bitcast=True)
         else:
             qk_mask_flat = (
                 selected_rows[:, None]
@@ -739,11 +740,13 @@ def _gqa_sparse_fwd_grouped8(
                 & (positions[None, :] <= row_abs[:, None])
                 & (positions[None, :] < seq_len)
             )
+            if TOKEN_AXIS == 0:
+                qk_mask_flat = tl.trans(qk_mask_flat)
             qk = tl.where(qk_mask_flat, qk_dot * sm_scale_log2e, float("-inf"))
 
             m_ij = tl.maximum(
                 m_i,
-                tl.max(qk, axis=1),
+                tl.max(qk, axis=TOKEN_AXIS),
             )
 
             alpha = tl.where(
@@ -754,10 +757,13 @@ def _gqa_sparse_fwd_grouped8(
 
             p = tl.where(
                 qk_mask_flat,
-                tl.exp2(qk - m_ij[:, None]),
+                tl.exp2(qk - tl.expand_dims(m_ij, TOKEN_AXIS)),
                 0.0,
             )
-        l_ij = tl.sum(p, axis=1)
+        l_ij = tl.sum(p, axis=TOKEN_AXIS)
+
+        if TOKEN_AXIS == 0:
+            p = tl.trans(p)
 
         acc_o = acc_o * alpha[:, None]
         l_i = l_i * alpha + l_ij
