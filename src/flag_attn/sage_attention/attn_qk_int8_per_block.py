@@ -383,8 +383,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     pv_fp32 = (
         is_biv150 and tensor_layout == "HND" and q.shape == k.shape == v.shape
         and b == 4 and h_qo == 32
-        and ((head_dim == 128 and 512 <= qo_len <= 32768)
-             or (head_dim == 64 and qo_len in (1024, 2048, 4096)))
+        and head_dim in (64, 128) and 512 <= qo_len <= 32768
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
         and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
         and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
@@ -450,7 +449,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     launches = [(grid, BLOCK_M, False)]
     q_remainder = qo_len % 256
     if pv_fp32 and (0 < q_remainder <= 128 or
-                    (qo_len > 4096 and q_remainder > 130 and q.data_ptr() % 64 == 0)):
+                    (head_dim == 128 and qo_len > 4096 and q_remainder > 130 and q.data_ptr() % 64 == 0)):
         tail_block = max(16, triton.next_power_of_2(q_remainder))
         launches = [((qo_len // 256, h_qo, b), 256, False), ((1, h_qo, b), tail_block, True)]
 

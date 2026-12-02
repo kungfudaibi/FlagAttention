@@ -118,8 +118,7 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
 
     if (tensor_layout == "HND" and km is None and BLKQ == 128 and BLKK == 64
             and q.shape == k.shape and b == 4 and h_qo == 32
-            and ((head_dim == 128 and 512 <= qo_len <= 32768)
-                 or (head_dim == 64 and qo_len in (1024, 2048, 4096)))
+            and head_dim in (64, 128) and 512 <= qo_len <= 32768
             and q.dtype == k.dtype == torch.float16
             and q.device == k.device and q.device.type == "cuda"
             and q.is_contiguous() and k.is_contiguous()):
