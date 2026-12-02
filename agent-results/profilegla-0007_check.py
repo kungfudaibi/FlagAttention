@@ -403,10 +403,10 @@ def check_grad_attribution(fh):
     absent = [k for k in need if k not in summary]
     if absent:
         raise SystemExit(f"FAIL: grad-r2 summary lacks {absent}: {summary}")
-    if set(summary["medians_ms"]) != {"accumulate_sum", "fresh_sum"}:
-        raise SystemExit(f"FAIL: grad-r2 measured "
-                         f"{sorted(summary['medians_ms'])}, not both "
-                         f"accumulate_sum and fresh_sum")
+    expected_arms = {"accumulate_sum", "fresh_sum", "accumulate_dense", "fresh_dense"}
+    if set(summary["medians_ms"]) != expected_arms:
+        raise SystemExit(f"FAIL: grad-r2 measured {sorted(summary['medians_ms'])}; "
+                         f"expected {sorted(expected_arms)}")
     if set(grad_o) != {"sum", "dense"}:
         raise SystemExit(f"FAIL: grad-r2 did not record both arms: {grad_o}")
     for arm in ("sum", "dense"):
@@ -1196,7 +1196,11 @@ def cmd_selftest():
             except SystemExit as exc:
                 return exc
 
-        sum_ok = {"medians_ms": {"accumulate_sum": 532.17, "fresh_sum": 184.98},
+        # The measured raw has four arms (sum/dense x accumulate/fresh); the
+        # fixture must model all four or the arm-set gate it is meant to pass
+        # is what fails first.
+        sum_ok = {"medians_ms": {"accumulate_sum": 532.17, "fresh_sum": 184.98,
+                                 "accumulate_dense": 522.98, "fresh_dense": 179.54},
                   "accumulate_over_fresh": 2.877,
                   "accumulate_over_fresh_dense": 2.9,
                   "falsified": False, "do_contiguous_share_pct": 3.1}
@@ -1209,7 +1213,9 @@ def cmd_selftest():
         expect_fail("zero fresh median is rejected, not ZeroDivision",
                     run_grad(dict(sum_ok,
                                   medians_ms={"accumulate_sum": 10.0,
-                                              "fresh_sum": 0.0},
+                                              "fresh_sum": 0.0,
+                                              "accumulate_dense": 9.0,
+                                              "fresh_dense": 0.0},
                                   accumulate_over_fresh=0.0)), "undefined")
 
         # -- historical raw is labelled with its own SHA -------------------

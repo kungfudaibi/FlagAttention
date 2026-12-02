@@ -391,6 +391,37 @@ STDERR: FAIL: candidate default ran on f1c4faef901f7a8ffd8c7ebf9d06e14636782274
 5. **端到端**：`cmd_verify` 在被测 HEAD 上返回 0 且 `payload.measured_sha==HEAD`、`start_sha==基线`、`measured_sha_equals_start=False`；子进程一旦回报基线，整个 `cmd_verify` 失败；
 6. **溯源**：历史 raw 保留自己的 SHA，无 SHA 的 raw 标为 "unrecorded"，不会被冒充成本次产物。
 
+### 7.5 第二轮正式验收失败：grad-r2 四臂被误当成两臂（只改一行集合）
+
+第二次正式 `--verify`（`20261202T182656Z-53b97a43`，提交 `079e442`）在 **noop-r2 已经跑完并判定 WITHDRAW** 之后，死在 grad-r2：
+
+```
+[verify] noop-r2: 30 device-event samples in one process, arms interleaved and reversed, skipped=[136]
+[verify] official closure 550.631 ms vs all-136-launches-skipped 522.0863 ms -> ceiling +5.184% (per-round [2.135, 5.221, 4.748])
+[verify] decision: WITHDRAW the 2.32-5.72% bound (positive=True, above_noise=False)
+STDERR: FAIL: grad-r2 measured [accumulate_dense, accumulate_sum, fresh_dense, fresh_sum], not both accumulate_sum and fresh_sum
+```
+
+**根因**：该臂集断言是上一修订 `079e442` 在收紧"空集合上恒真"一类缺陷时**新加**的（`f1c4fae` 的检查器没有这条集合断言，只直接读 `accumulate_sum`/`fresh_sum` 两个键），写法沿用了 0006 报告只讨论 `.sum()` 路径两臂的表述，与实测脚本不符。实测脚本（`profilegla-0007_side.py --grad-r2`）一直跑的是**四臂** `2×2`——`{sum, dense} × {accumulate, fresh}`，提交的 raw `11590669…`（15 行 = `GRAD_O` 2 + `SAMPLE` 12 + `SUMMARY` 1）里 `medians_ms` 就是这四个键，报告 §6 与 §2.1 引用的也是四臂数字（×2.8769 与 ×2.9129）。只有检查器还要求恰好两臂，所以在真实数据上必然失败。这不是数值、设备或数据问题：**四臂的原始样本与 §6 的结论都不受影响**，坏的是检查器对"合格臂集"的断言。
+
+该断言在 `079e442` 的 `--selftest` 里没有暴露，因为夹具与断言一起写成了两臂；换成真实 raw 才第一次被执行到。
+
+修复采用云端保存的最小补丁 `/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/four-arms.patch`（sha256 `dac15e8dff76a4a01bb00caa95f967fe98e3e37515358d8d8dc6fda8e3e3be13`），`git apply --check` 通过后原样应用，`check_grad_attribution` 的集合断言由两臂改为四臂，错误信息同时打印实测集合与期望集合。**其余每一个门（SHA 绑定、祖先/源码等价、设备/PCI、数值四项、census、比率非正、零中位数、溯源标注）一字未动。**
+
+同一提交里只附带一处**自测夹具**修正：`--selftest` 的 grad 正例与零中位数负例原本也只造两臂，改完集合断言后会先撞上这个夹具（26/28，两项由 PASS 变 FAIL：四臂正例与零中位数负例）。把夹具补成四臂后恢复 **28/28**。这不是新增门，是让既有自测继续覆盖既有语义。
+
+**离线验证（不占设备、不重跑矩阵，按本轮要求）**：用提交的真实 15 行 raw 直接回放 `check_grad_attribution()`，脚本 `replay_four_arms.py`，与输出 `replay-out.txt`、旧/新检查器快照和真实 raw 一起存于 `/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/r2/`（`replay-out.txt` sha256 `8875a7cd5c389a76a0f8acd2d8c7f8b0f3c6562f4ac5e3469ed5476b93147b10`），结果 10/10：
+
+| 用例 | 旧检查器（`079e442`） | 新检查器 |
+|---|---|---|
+| 真实四臂 raw（`11590669…`） | **FAIL**：`measured [...], not both` | **PASS**（×2.8769，与 raw 一致） |
+| 去掉 `accumulate_sum` / `fresh_sum` / `accumulate_dense` / `fresh_dense` 任一臂 | — | 四个负例全部 FAIL 且点名缺哪个 |
+| 只留两臂（旧口径） | PASS | **FAIL**：要求四臂 |
+| 从 12 条 `SAMPLE` 独立重算中位数 | — | 与 `SUMMARY.medians_ms` 逐项相等 |
+
+`--selftest` 在设备机上以 CPU 模式跑（不申请 GCU）**28/28 通过**，含 `cmd_verify` 端到端与"子进程回报基线即失败"的负例。设备侧正式检查留给调度器在本次提交上执行；本轮没有再跑 3 轮 × 5 样本的 `--verify`。
+
+
 ## 8. 未达成 / 未验证（诚实清单）
 
 1. **既有测试矩阵没有通过**：1 failed / 32 passed，失败节点在 `825342b` 纯净 worktree 上 33 s 内同样复现，属既有环境缺陷（缺未跟踪的 `.baseline-2ed` 对照树），本轮未修（§7.2）。
@@ -419,7 +450,7 @@ STDERR: FAIL: candidate default ran on f1c4faef901f7a8ffd8c7ebf9d06e14636782274
 
 本轮只提交：`agent-results/PROFILEGLA-0007.md`、`agent-results/profilegla-0007_check.py`、`agent-results/profilegla-0007_side.py`、`agent-results/raw/profilegla-0007-{noop,grad}-r2.jsonl`、`agent-results/raw/profilegla-0007-{screen,paired}.jsonl`、`agent-results/raw/profilegla-0007-verify.json`、`agent-results/raw/profilegla-0007-sha-replay.txt`、`agent-results/raw/gla007_op_probe.json`、`agent-results/scripts/gla007_{op_probe,noop_counter_probe}.py`。未推送、未开 PR、未合并，未改动其它任务 workspace、调度器或生产配置。
 
-本轮**修复轮**的提交只改 `agent-results/profilegla-0007_check.py` 与本报告；`profilegla-0007_side.py` 未改（其 `tree_identity` 的祖先判定本来就是正确的），raw 未重测也未被覆盖（§7.4 已注明它们的来源 SHA）。
+本轮两次修复轮的提交都只改 `agent-results/profilegla-0007_check.py` 与本报告（第二次为 §7.5 的四臂集合断言及其自测夹具）；`profilegla-0007_side.py` 未改（其 `tree_identity` 的祖先判定本来就是正确的），raw 未重测也未被覆盖（§7.4 已注明它们的来源 SHA）。
 
 ```bash
 # 设备与 SHA
