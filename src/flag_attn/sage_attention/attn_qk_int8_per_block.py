@@ -146,12 +146,18 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
               RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, IS_Q_TAIL: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
-              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False, RECTANGULAR: tl.constexpr = False,
+              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False, RECTANGULAR: tl.constexpr = False, INTERLEAVE_HEADS: tl.constexpr = False,
               ):
     start_m = tl.program_id(0)
 
     off_z = tl.program_id(2).to(tl.int64)
     off_h = tl.program_id(1).to(tl.int64)
+    if INTERLEAVE_HEADS:
+        # Map each group of 32 CTAs to eight consecutive Q tiles on each of four heads.
+        head = tl.program_id(1)
+        local = (head % 4) * tl.num_programs(0) + start_m
+        start_m = (local // 32) * 8 + (local % 8)
+        off_h = ((head // 4) * 4 + (local // 8) % 4).to(tl.int64)
 
     q_scale_offset = (off_z * H + off_h) * tl.cdiv(qo_len, 128)
     k_scale_offset = (off_z * (H // num_kv_groups) + off_h // num_kv_groups) * tl.cdiv(kv_len, 64)
@@ -486,6 +492,9 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
+            INTERLEAVE_HEADS=(pv_fp32 and b == 4 and h_qo == h_kv == 32 and qo_len == kv_len and
+                              head_dim == 128 and qo_len == 8192 and
+                              output_dtype == torch.bfloat16 and not return_lse),
             ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, RECTANGULAR=pv_fp32 and qo_len != kv_len, ALIGNED_Q_LOAD=((dynamic_aligned and qo_len == kv_len) or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=ragged_len,
             num_warps=4 if head_dim == 64 and not pv_fp32 else 8,
