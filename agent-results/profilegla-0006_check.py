@@ -745,8 +745,20 @@ def cmd_verify(args):
     dirty = _run(["git", "status", "--porcelain"])["stdout"].strip()
     print(f"[verify] sha {head}  branch {branch}")
     print(f"[verify] working tree {'clean' if not dirty else 'dirty'}")
-    if head != START_SHA:
-        raise SystemExit(f"FAIL: HEAD {head} is not this round's start {START_SHA}")
+    # This script is committed *with* the round's artifacts, so by the time the
+    # scheduler runs it HEAD has moved past START_SHA.  Accept an ancestor whose
+    # measured code is still byte-identical, and say which case it is, rather
+    # than rejecting every run made after the commit.
+    ancestor = _run(["git", "merge-base", "--is-ancestor", START_SHA, head])["rc"] == 0
+    code_diff = (_run(["git", "diff", "--stat", START_SHA, head, "--",
+                       "src", "tests", "benchmark"])["stdout"].strip()
+                 if ancestor else "not-an-ancestor")
+    if not ancestor or code_diff:
+        raise SystemExit(f"FAIL: HEAD {head} is not this round's start {START_SHA} "
+                         f"with identical code (ancestor={ancestor}, "
+                         f"diff={code_diff or 'empty'})")
+    print(f"[verify] measured code equals {START_SHA[:7]}: ancestor=True "
+          f"src/tests/benchmark diff=empty")
     diff = _run(["git", "diff", "--stat", CANDIDATE_SHA, head, "--",
                  "src", "tests", "benchmark"])["stdout"].strip()
     print(f"[verify] measured code equals {CANDIDATE_SHA[:7]}: "

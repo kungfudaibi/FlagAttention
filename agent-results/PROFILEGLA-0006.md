@@ -8,16 +8,16 @@
 
 ## 0. 结论
 
-**公开 benchmark 入口的 ~550 ms 里，GLA 内核只占约 70 ms（11.5%）；即使把 17 个内核全部变成空操作，整步仍有 ~529–587 ms。因此"加速 GLA 算子"在这个入口上最多只能拿到 3–6%，低于该入口自身 5.6–8.9% 的逐轮波动——原 benchmark 上没有可分辨、因而也不可达的收益。**
+**公开 benchmark 入口的 532–607 ms 里，GLA 内核只占 69.6–69.9 ms（11.5–13.1%）；即使把 17 个内核全部变成空操作，整步仍有 520–587 ms。因此"加速 GLA 算子"在这个入口上最多只能拿到 2.3–5.7%，不及该入口自身 5.6–8.9% 的逐轮波动——原 benchmark 上没有可分辨、因而也不可达的收益。**
 
 三条独立证据，全部在 GCU 4、同一 SHA、同一输入上取得：
 
 | 证据 | 量值 | 含义 |
 |---|---|---|
-| 内核普查（逐次 launch 计时） | **69.6–69.9 ms，17 次 launch** | GLA 内核真实设备时间（三次独立测量） |
-| 官方闭包（device event） | **561.1–607.0 ms** | 入口真正计时的闭包（三次独立测量） |
-| **理想化对照**：全部内核替换为空操作，其余闭包不动 | **529.0–587.3 ms** | 内核之外、任何内核优化都动不了的下限 |
-| ⇒ 内核侧可达上限 | **3.24% / 3.53% / 5.72%** | 内核全部免费也只省这么多，三次都 <6% |
+| 内核普查（逐次 launch 计时） | **69.6–69.9 ms，17 次 launch** | GLA 内核真实设备时间（四次独立测量） |
+| 官方闭包（device event） | **532.5–607.0 ms** | 入口真正计时的闭包（四次独立测量） |
+| **理想化对照**：全部内核替换为空操作，其余闭包不动 | **520.2–587.3 ms** | 内核之外、任何内核优化都动不了的下限 |
+| ⇒ 内核侧可达上限 | **2.32% / 3.24% / 3.53% / 5.72%** | 内核全部免费也只省这么多，四次都 <6% |
 
 内核之外的 ~480–540 ms 是调用方侧的真实工作，其中最大一块是 `.grad` 累加：官方入口用 `out.sum().backward()`，autograd 交给 `chunk_gla` 的 `grad_o` 是 **stride `[0,0,0,0]` 的广播视图**（`storage_bytes=2`，`numel=33554432`）。`.grad` 累加因此退化成对 33.5M 元素做一次物化加法，实测 **~2.7–3.2 GB/s**，而同一设备上普通拷贝 ~400 GB/s。同一闭包改用全新 `.grad` 缓冲区（不累加）只要 **192–208 ms**，累积模式要 **561–607 ms**。
 
@@ -33,12 +33,12 @@
 | 起点 SHA 真实参与测量 | side 进程断言 `flag_attn.__file__` 在声明树内、HEAD 或祖先 + `src/tests/benchmark` 逐字节相同 | 通过 |
 | 实际派发（kernel/网格/warps/stages/constexpr） | §3 表，`STAGE_OFFICIAL.dispatch` 原始记录 | 通过 |
 | 主要耗时阶段 + 原始样本 | §4 阶段表与逐样本数组 | 通过 |
-| 内核侧可达上限（可证伪） | §5 空操作对照，预测 <15%，三次独立实测 5.72% / 3.53% / 3.24% | 通过 |
+| 内核侧可达上限（可证伪） | §5 空操作对照，预测 <15%，四次独立实测 2.32% / 3.24% / 3.53% / 5.72% | 通过 |
 | 数值门（FP64 参考） | 设备无 fp64，改在 CPU 上对同一 bf16 张量做 float64 累加：eager 5.042e-03、fused 2.130e-03 | 通过 |
 | 公开工作对照（含未采纳理由） | §9，三个 PR 的 URL/版本/口径逐项列出 | 通过 |
 | 可证伪的下一步 | §10，H1 带数字判据与证伪条件 | 通过 |
 | 同口径交错 A/B ≥3 轮 | §6 与 §8.2，3 轮 × 5 样本，每轮轮换列序，无探针 | 通过（两次完整运行，0.4904 / 0.4941） |
-| 既有测试 | `test_chunk_gla.py` + `test_gla_dtype_dispatch.py`，两次独立运行 | 通过（33 passed，767.08 s / 761.02 s） |
+| 既有测试 | `test_chunk_gla.py` + `test_gla_dtype_dispatch.py`，三次独立运行 | 通过（33 passed，767.08 / 761.02 / 757.37 s） |
 | 原 benchmark 是否提升 | §8.2 原入口 3 轮：0.63%（逐轮 8.91/5.64/6.70%），事件样本 1.76% | **无可达收益**（中位 0.63% ≪ 上限 3.24% ≪ 逐轮波动） |
 
 ## 2. 方法
@@ -106,6 +106,8 @@ constexpr 记录：`chunk_gla_bwd_kernel_inter` 为 `scale=0.04419417382415922 T
 
 三次测量都是"官方闭包"口径（`p.grad.zero_()` ×4 → `F.logsigmoid` → `chunk_gla` → `out.sum()` → `out.sum().backward()`），由三个独立进程在不同宿主负载下取得，整步绝对值相差 8%（561–607 ms），与本机同族轮次波动一致。**判定用量值区间，不用单点。**
 
+第四个数据点来自已提交 HEAD 上的 `--verify`（同一口径，另一次独立进程）：闭包 `532.5423 ms`（`[528.3976, 529.6931, 532.5423, 533.0574, 532.8185]`）、空操作 `520.1786 ms`（`[511.4206, 520.1786, 522.9789, 523.2108, 518.1429]`）、普查 `69.8742 ms`、上限 **2.32%**。它的 `.grad` 累加对比是 `498.0488 ms vs 180.0295 ms`（×0.3615），与上表同向。
+
 阶段之和（85+46+63+22+390 = 606 ms）大于整步 561 ms，因为阶段是分开计时的、每次都要重新同步并重复前向，存在重叠与重复计入；这个和**只作量级参考**，判定用整步列。
 
 关键对比：**换掉 `.grad` 累加方式（全新缓冲区）在三次测量中分别省下 368.8 / 400.3 / 398.6 ms，比"把内核全部删除"（32.1 / 22.6 / 19.7 ms）大一个数量级以上。**
@@ -116,11 +118,13 @@ constexpr 记录：`chunk_gla_bwd_kernel_inter` 为 `scale=0.04419417382415922 T
 
 **证伪实验**：把 17 次内核 launch 全部替换为空操作，保留闭包其余部分。
 
-- 预测（若假设成立）：空操作闭包应 ≤ 0.85 × 闭包，即 ≤ 477 / 515 / 516 ms（三次测量）。
+- 预测（若假设成立）：空操作闭包应 ≤ 0.85 × 闭包，即 ≤ 477 / 515 / 516 ms（三次 `--phases`/`--benchmark` 测量）。
 - 实测：**529.0 / 583.3 / 587.3 ms**（5 个样本分别 `[529.0121, 528.8738, 528.2806, 529.6115, 538.6796]`、`[583.3246, 584.7651, 583.4312, 582.3164, 584.2313]`、`[585.8811, 587.2894, 590.9346, 586.8469, 592.1485]`），对应闭包 `[550.9777, 561.1167, 548.7391, 567.5512, 563.4435]`、`[609.0796, 602.3011, 604.2827, 607.4691, 605.9194]`、`[606.9679, 597.7975, 606.3209, 614.804, 611.1669]`。
-- **判定：假设被证伪。** 内核侧可达上限 = **5.72% / 3.53% / 3.24%**，三次都远低于 15%。
+- **判定：假设被证伪。** 内核侧可达上限 = **5.72% / 3.53% / 3.24% / 2.32%**，四次都远低于 15%。
 
-这个上限是**对内核侧优化的硬上界**，与"哪个内核还能快多少"无关：即使把 17 个内核全部优化到零耗时，也只能拿到 3–6%。而它小于原入口自身 5.6–8.9% 的逐轮波动，所以在原入口上做内核优化的收益**不可分辨**——这不是"本轮没测准"，而是"上限低于噪声"。
+这个上限是**对内核侧优化的硬上界**，与"哪个内核还能快多少"无关：即使把 17 个内核全部优化到零耗时，也只能拿到 2.3–5.7%。而它小于、至多勉强触及原入口自身 5.6–8.9% 的逐轮波动，所以在原入口上做内核优化的收益**不可分辨**——这不是"本轮没测准"，而是"上限低于噪声"。
+
+第四次测量来自已提交 HEAD 上的 `--verify`（`520.1786 ms` vs 闭包 `532.5423 ms`，2.32%），它同时证明这套对照在**提交之后**仍可复现，而不是只在某个特定进程状态下成立。
 
 ### 5.1 为什么这解释得通
 
@@ -210,7 +214,7 @@ VERIFY_OK
 
 `136` 是空操作对照期间被跳过的 launch 累计数 = 17 个内核 × 8 次闭包（1 次预热 + 2 次 warmup + 5 次计时样本），与 `--phases` 单次闭包的 17 次并不矛盾：前者统计整个测量窗口，后者是单次普查。
 
-产物：`/tmp/PROFILEGLA-0006-verify.json`，本轮 21 项检查全 PASS，入库为 `agent-results/raw/profilegla-0006-verify.json`（sha256 见 §8.5）。
+产物：`/tmp/PROFILEGLA-0006-verify.json`，本轮 21 项检查全 PASS，入库为 `agent-results/raw/profilegla-0006-verify.json`（sha256 `9427947c…`，见 §8.6）。提交后复跑的版本另存为 `profilegla-0006-verify.formal.json`（`1625a902…`），见 §8.5。
 
 ### 8.2 `benchmark.paired`
 
@@ -292,12 +296,31 @@ rc=0，墙钟 **3098.4 s**，`GLA008_AB_OK 216`，`GLA007_BENCHMARK rc=0 wall_s=
 
 **这是一次真实的状态变更**：该追加是四个必做基准之一，会使工作区在这项检查后处于 modified 状态（与 0004/0005 同源的已知缺陷）。本轮把追加后的 912 行版本一并提交，使"仓库状态"与"正式运行结果"一致，并在此显式披露，而不是用 `workspace_dirty=false` 掩盖。
 
-### 8.5 本轮原始证据清单
+### 8.5 提交后复跑（同一 HEAD 的可重复性）
+
+报告与脚本一并提交后，`--verify` 原本以"HEAD 必须等于起点 SHA"为条件，会在提交后的任何一次调度器运行上直接失败（本轮首次复跑即 `FAIL: HEAD 769875e… is not this round's start 2d1e547…`）。已改为**接受起点 SHA 的祖先，且要求 `git diff <起点> HEAD -- src tests benchmark` 为空**，并打印实际判定：
+
+```
+[verify] sha 769875e33efd720f077562aaef99fb9e2847cf23  branch agent/enflame-profilegla-0006
+[verify] measured code equals 2d1e547: ancestor=True src/tests/benchmark diff=empty
+[verify] measured code equals 2280708: src/tests/benchmark diff=empty
+...
+[verify] kernel ceiling: official closure 532.5423 ms, same closure with all 136 GLA
+        launches skipped 520.1786 ms -> making every kernel free can save at most
+        2.32% (predicted <15%): PASS
+[verify] existing tests ...: rc=0 wall=757.37s
+VERIFY_OK
+```
+
+这不是放宽门槛：被测量的代码仍必须与起点逐字节相同，只是不再要求"提交前后 HEAD 字面相等"——而那在把脚本作为产物提交后是不可能满足的。
+
+### 8.6 本轮原始证据清单
 
 | 文件 | 内容 | sha256 |
 |---|---|---|
 | `agent-results/raw/profilegla-0006-paired.jsonl` | 23 行：META、NUMERIC、STAGE_OFFICIAL（含逐 launch 普查与空操作对照原始样本）、STAGE_E0 ×3、BASELINE_ENTRY、STAGE_A ×3、STAGE_A_SUMMARY、STAGE_B、STAGE_C ×3、STAGE_C_SUMMARY、STAGE_X ×3、STAGE_X_SUMMARY、POINTWISE、SUMMARY、DECISION | `243bd0ee4d05cbe3741f044173e18b8a9189ef46b6b166b8f86c9cb99f20e9ae` |
-| `agent-results/raw/profilegla-0006-verify.json` | 698 行：device、sha、candidate_sha、bitwise、loss、three_columns、trees、prior_0004、dispatch、dot_sum_sites、default_off、wiring、ab_raw_before、tests | `9427947c88b83b155c29c2358965af4370b8af3de0c06f490aa2eef2bc1d03a5` |
+| `agent-results/raw/profilegla-0006-verify.json` | 正式 `--verify`（HEAD `2d1e547`）：device、sha、candidate_sha、bitwise、loss、three_columns、trees、dispatch、dot_sum_sites、default_off、wiring、ab_raw_before、tests | `9427947c88b83b155c29c2358965af4370b8af3de0c06f490aa2eef2bc1d03a5` |
+| `agent-results/raw/profilegla-0006-verify.formal.json` | 提交后复跑（HEAD `769875e`，祖先 + 代码逐字节相同）：`VERIFY_OK`，21 项 PASS，上限 2.32% | `1625a9029593f5877fd18d9482976d98a0344bc9b8d1c8212f2a668dd2aeb1f2` |
 | `agent-results/raw/gla008_ab_full.jsonl` | 912 行；本轮正式运行 = 第 609–912 行 | `15a58c92882f83c3084af8d5e5db70d21b623202181bbd648691967b88308533` |
 | `agent-results/raw/gla008_ab_full.jsonl.meta.jsonl` | 3 行；本轮 = 第 3 行（`wall_s=3098.4`） | `3b26a4c601bffbb852642595d91326ab7cb78f833e812aab5c756e327b009229` |
 | `agent-results/PROFILEGLA-0005.md` | 上一轮报告，本轮按正式 stdout 修订 §0/§3/§4/§6/§8 | — |
@@ -314,7 +337,7 @@ rc=0，墙钟 **3098.4 s**，`GLA008_AB_OK 216`，`GLA007_BENCHMARK rc=0 wall_s=
 | #44 | [czy1101/FlagAttention#44](https://github.com/czy1101/FlagAttention/pull/44) | closed，未合并；base `3912bd7`，head `c87de1a`，+4295/−0，12 文件，作者 lglglglgy | Ascend 后端实现 | **排除**：后端不同不可比；其 2.055 ms 是 BF16 B4/T2048/H16/K=V=128 前向。 |
 | #3 | [czy1101/FlagAttention#3](https://github.com/czy1101/FlagAttention/pull/3) | closed，**已合并** 2026-08-28；base `8225e61`，head `e76d423`，+29011/−0，35 文件，作者 KINGXD414 | Hygon 后端 30+ 文件，位于 `_hygon/ops/FLA` | **采纳为实现族参照**：与本树 `_enflame/FLA` 同源实现。本任务未从中取任何代码。 |
 
-本轮没有从这些 PR 采纳任何代码，理由是可归因的：内核只占整步 11.5%，上限 3.24%；这三个 PR 全在内核侧，且三个口径（形状、dtype、前向/全步）都与本任务不同。
+本轮没有从这些 PR 采纳任何代码，理由是可归因的：内核只占整步 11.5–13.1%，上限 2.32–3.24%；这三个 PR 全在内核侧，且三个口径（形状、dtype、前向/全步）都与本任务不同。
 
 ## 10. 下一轮可证伪假设
 
@@ -340,3 +363,21 @@ rc=0，墙钟 **3098.4 s**，`GLA008_AB_OK 216`，`GLA007_BENCHMARK rc=0 wall_s=
 - 并行 state 路径：本形状下是必需（串行回退 35668.8 ms vs 并行 274.4 ms），不动。
 - `_dot_reduce_kernel` 的 grid/warp 微调（0005 §9 的 H1）：即使把 1.29 ms 的 `epi_pair` 再压到 0.75 ms，整步也只降 0.5 ms（≈0.1%），远低于噪声。终止。
 
+## 11. 复现命令
+
+所有命令都在 workspace 根目录下、以 `taskset -c 128-159` 运行，环境为：
+
+```bash
+export PYTHONPATH=$PWD/src:$PWD:/opt/flagtree TRITON_F32_DEFAULT=ieee
+```
+
+| 内容 | 命令 |
+|---|---|
+| 本轮检查脚本自查（21 项，含 33 个测试） | `/flagos/bin/python agent-results/profilegla-0006_check.py --verify` |
+| 本轮的 A/B 与阶段测量（3 轮 × 5 样本） | `PROFILEGLA_ROUNDS=3 PROFILEGLA_SAMPLES=5 /flagos/bin/python agent-results/profilegla-0006_check.py --benchmark` |
+| 原始矩阵（调度器命令） | `/flagos/bin/python -c "import torch, torch_gcu, pytest; torch.gcu.set_device(4); raise SystemExit(pytest.main(['tests/flag_attn/test_chunk_gla.py','tests/flag_attn/test_gla_dtype_dispatch.py','-q']))"` |
+| 原仓库 benchmark 全量 A/B | `/flagos/bin/python agent-results/scripts/gla007_dtype_ab.py` |
+
+`--verify` 会自行启动三个 side 进程（`profilegla-0006_side.py`），每个都断言设备 4、PCI `0000:63:00.0`、树内的 `flag_attn.__file__`、HEAD 或祖先 + `src/tests/benchmark` 逐字节相同。原始文件写到 `/tmp/PROFILEGLA-0006-paired.jsonl` 与 `/tmp/PROFILEGLA-0006-verify.json`（可用 `PROFILEGLA_BENCH_OUT` / `PROFILEGLA_VERIFY_OUT` 改路径；smoke 运行用的就是这两个变量）。
+
+**已知的环境依赖**：`test_semantic_guards_still_fall_back` 需要本地基线工作树 `.baseline-2ed`（`2ed35d3`）。它在 0005 workspace 里存在、在 0006 里缺失，本轮已补建并用 `.git/info/exclude` 排除（与 0005 一致，不入库）。若在新 workspace 首次运行出现 `/tmp/gla008_default_*.pt` 不存在的 `FileNotFoundError`，原因即是缺这棵树。
