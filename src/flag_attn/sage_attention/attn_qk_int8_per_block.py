@@ -146,7 +146,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
               RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, IS_Q_TAIL: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
-              DYNAMIC_ALIGNED: tl.constexpr = False,
+              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False,
               ):
     start_m = tl.program_id(0)
 
@@ -179,7 +179,9 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     l_i = tl.full([BLOCK_M], 0.0 if ZERO_NORM else 1.0, dtype=tl.float32)
     acc = tl.zeros([BLOCK_M, HEAD_DIM], dtype=tl.float32)
 
-    if BLOCK_M == 256 and (not ALIGNED_KV_LEN or ALIGNED_KV_LEN % 256 != 0):
+    if ALIGNED_Q_LOAD and BLOCK_M == 256:
+        q = tl.load(Q_ptrs)
+    elif BLOCK_M == 256 and (not ALIGNED_KV_LEN or ALIGNED_KV_LEN % 256 != 0):
         q = tl.load(Q_ptrs, mask=offs_m[:, None] < qo_len, other=0)
     else:
         q = tl.load(Q_ptrs, mask=offs_m[:, None] < qo_len)
@@ -440,7 +442,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned, ALIGNED_Q_LOAD=dynamic_aligned and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 else 0,
             num_warps=4 if head_dim == 64 else 8,
             num_stages=num_stages,
