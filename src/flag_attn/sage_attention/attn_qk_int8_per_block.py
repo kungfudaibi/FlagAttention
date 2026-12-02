@@ -22,7 +22,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
                     K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                     start_m, mask_ptrs, stride_maskn,
                     BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr, BLOCK_N: tl.constexpr,
-                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr,
+                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PV_FP32: tl.constexpr,
                     ):
     lo, hi = 0, kv_len
     for start_n in range(lo, hi, BLOCK_N):
@@ -64,7 +64,10 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
             v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
             p = p.to(tl.float16)
 
-            acc += tl.dot(p, v, out_dtype=tl.float16)
+            if PV_FP32:
+                acc += tl.dot(p, v, out_dtype=tl.float32)
+            else:
+                acc += tl.dot(p, v, out_dtype=tl.float16)
             m_i = m_ij
         K_ptrs += BLOCK_N * stride_kn
         K_scale_ptr += 1
@@ -83,7 +86,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_M: tl.constexpr,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
-              RETURN_LSE: tl.constexpr,
+              RETURN_LSE: tl.constexpr, PV_FP32: tl.constexpr,
               ):
     start_m = tl.program_id(0)
 
@@ -116,7 +119,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n
+                                    4 - STAGE, offs_m, offs_n, PV_FP32
                                     )
     acc = acc / l_i[:, None]
     tl.store(O_block_ptr, acc.to(Out.type.element_ty), mask = (offs_m[:, None] < qo_len))
@@ -158,6 +161,17 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     else:
         stride_bz_mask, stride_h_mask, stride_m_mask, stride_n_mask = 0, 0, 0, 0
 
+    num_stages = 3 if head_dim == 64 else 4
+    if (tensor_layout == "HND" and q.shape == k.shape == v.shape
+            and b == 4 and h_qo == 32 and head_dim == 128 and qo_len in (1024, 2048, 4096)
+            and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
+            and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
+            and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
+            and q.device.type == "cuda"):
+        from flag_attn import runtime
+        if runtime.device.vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
+            num_stages = 1
+
     HEAD_DIM_K = head_dim
     num_kv_groups = h_qo // h_kv
 
@@ -183,9 +197,9 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         qo_len, kv_len,
         h_qo, num_kv_groups,
         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
-        STAGE=stage, RETURN_LSE=return_lse,
+        STAGE=stage, RETURN_LSE=return_lse, PV_FP32=(num_stages == 1),
         num_warps=4 if head_dim == 64 else 8,
-        num_stages=3 if head_dim == 64 else 4,
+        num_stages=num_stages,
         **launch_options)
 
     return o, lse
