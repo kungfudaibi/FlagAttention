@@ -1,0 +1,5 @@
+# probe: is block_m=1024 a legal, faster width than 512?  GCU 5, PCI 0000:83:00.0
+# command: PYTHONPATH=/opt/flagtree taskset -c 160-191 python /tmp/ps0008_bm1024.py
+# entry: benchmark/test_sage_attention_benchmark.py::_make_inputs (seed 42), shape (4,32,1024,128)
+512pfF sha d6ddb9ab21991f4e finite True n 38 median 2.5835 min 2.5755
+1024pfF LAUNCH_FAILED ValueError block_m must be 64, 128, 256 or 512

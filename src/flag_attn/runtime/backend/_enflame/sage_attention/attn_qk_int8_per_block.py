@@ -433,20 +433,29 @@ def _attn_fwd(
             Q_ptrs, mask=offs_m[:, None] < qo_len, other=0
         ).to(tl.float16)
     if BLOCK_M > Q_SCALE_BLOCK:
-        # The D64 fast path combines two 128-row Q-scale blocks into one
-        # program so the same K/V tile can serve both blocks.
-        q_scale_0 = tl.load(Q_scale_ptr)
-        if EVEN_M:
-            q_scale_1 = tl.load(Q_scale_ptr + 1)
-        else:
-            q_scale_1 = tl.load(
-                Q_scale_ptr + 1,
-                mask=(start_m * BLOCK_M + Q_SCALE_BLOCK) < qo_len,
-                other=0.0,
+        # A program may own several 128-row Q-scale blocks.  The scale tensor
+        # has one scalar per block, so select between those scalars instead of
+        # gathering them per row; on S60 the scalar select is measurably
+        # cheaper than a strided vector load.  A block that starts at or past
+        # qo_len has no scale entry at all, so the same tail condition the Q
+        # load uses is applied to every extra block.
+        q_scale = tl.load(Q_scale_ptr)
+        for scale_block in tl.static_range(1, BLOCK_M // Q_SCALE_BLOCK):
+            if EVEN_M:
+                extra_scale = tl.load(Q_scale_ptr + scale_block)
+            else:
+                extra_scale = tl.load(
+                    Q_scale_ptr + scale_block,
+                    mask=(
+                        start_m * BLOCK_M + scale_block * Q_SCALE_BLOCK
+                    ) < qo_len,
+                    other=0.0,
+                )
+            q_scale = tl.where(
+                offs_m_in_block < scale_block * Q_SCALE_BLOCK,
+                q_scale,
+                extra_scale,
             )
-        q_scale = tl.where(
-            offs_m_in_block < Q_SCALE_BLOCK, q_scale_0, q_scale_1
-        )
     else:
         q_scale = tl.load(Q_scale_ptr)
     if QK_SCALE_BEFORE_DOT:
@@ -587,6 +596,11 @@ def _select_s60_config(
     # add scheduling and resource overhead for this tile.
     default_block_m = 128
     block_m = default_block_m if block_m is None else block_m
+    # A Q program may own several 128-row Q-scale blocks.  Widening past 128
+    # rows is an explicit D128 opt-in: the D64 path merges tiles by itself and
+    # its accumulator headroom does not extend to 256 rows of D128.
+    if block_m > 128 and head_dim != 128:
+        raise ValueError("block_m > 128 is only supported for head_dim 128")
     # S60 measurements across the 20-shape benchmark table show that a
     # 128-column KV tile consistently outperforms the original 64-column
     # tile. Each tile applies two independent 64-row K scales in the kernel.
@@ -594,8 +608,12 @@ def _select_s60_config(
     num_warps = 1 if num_warps is None else num_warps
     num_stages = 1 if num_stages is None else num_stages
 
-    if block_m not in (64, 128) or _Q_SCALE_BLOCK % block_m != 0:
-        raise ValueError("block_m must be 64 or 128 and divide the 128-row Q scale block")
+    if block_m not in (64, 128, 256, 512):
+        raise ValueError("block_m must be 64, 128, 256 or 512")
+    if block_m < _Q_SCALE_BLOCK and _Q_SCALE_BLOCK % block_m != 0:
+        raise ValueError("block_m below 128 must divide the 128-row Q scale block")
+    if block_m >= _Q_SCALE_BLOCK and block_m % _Q_SCALE_BLOCK != 0:
+        raise ValueError("block_m above 128 must be a multiple of the 128-row Q scale block")
     if block_n not in (64, 128) or block_n % _K_SCALE_BLOCK != 0:
         raise ValueError(
             "block_n must be 64 or 128 and be a multiple of the "
@@ -693,6 +711,12 @@ def forward(
 
     HEAD_DIM_K = head_dim
     num_kv_groups = h_qo // h_kv
+    # Remember whether the caller asked for a Q tile explicitly.  The shipped
+    # D128 load-order flags below are gated on BLOCK_M == 128 because that is
+    # the only width they were measured at by default; an explicit wide tile
+    # keeps them so BLOCK_M stays the single changed variable.  Nothing changes
+    # when block_m is omitted.
+    explicit_block_m = block_m is not None
     BLOCK_M, BLOCK_N, launch_num_warps, launch_num_stages = _select_s60_config(
         head_dim, block_m, block_n, num_warps, num_stages
     )
@@ -834,13 +858,18 @@ def forward(
     grid = (num_q_blocks * h_qo * b,)
     even_m = qo_len % BLOCK_M == 0
     even_n = kv_len % BLOCK_N == 0
+    # An explicitly requested D128 tile wider than 128 rows is the opt-in
+    # researched here; only then do the D128 flags follow the wider tile.
+    wide_d128_tile = (
+        explicit_block_m and head_dim == 128 and BLOCK_M > 128
+    )
     first_tile_fast = (
         (
             head_dim == 64
             or (
                 first_tile_d128
                 and head_dim == 128
-                and BLOCK_M == 128
+                and (BLOCK_M == 128 or wide_d128_tile)
                 and BLOCK_N == 128
             )
         )
@@ -866,7 +895,7 @@ def forward(
     enable_prefetch_v = (
         prefetch_v
         and (
-            (head_dim == 128 and BLOCK_M == 128)
+            (head_dim == 128 and (BLOCK_M == 128 or wide_d128_tile))
             or enable_d64_prefetch_v
         )
         and BLOCK_N == 128
@@ -877,7 +906,7 @@ def forward(
     enable_prefetch_k_next = (
         prefetch_k_next
         and head_dim == 128
-        and BLOCK_M == 128
+        and (BLOCK_M == 128 or wide_d128_tile)
         and BLOCK_N == 128
         and attn_mask is None
         and even_n
