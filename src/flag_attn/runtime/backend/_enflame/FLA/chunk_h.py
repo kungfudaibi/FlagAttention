@@ -865,7 +865,12 @@ def chunk_fwd_kernel_h(
             b_v = (b_v * exp2(b_gv_last[None, :] - b_gv)).to(b_v.dtype)
 
         # Select the FP32 matrix instruction for this BF16 variable-length state tile.
-        if IS_VARLEN and K == 96 and V == 128 and b_k.dtype == tl.bfloat16 and b_v.dtype == tl.bfloat16:
+        if (
+            IS_VARLEN
+            and ((K == 96 and V == 128) or (K == 100 and V == 100))
+            and b_k.dtype == tl.bfloat16
+            and b_v.dtype == tl.bfloat16
+        ):
             b_h += tl.dot(b_k.to(tl.float32), b_v.to(tl.float32), input_precision="ieee")
         else:
             b_h += tl.dot(b_k, b_v)
@@ -1090,7 +1095,12 @@ def chunk_bwd_kernel_dh(
             b_dh *= exp2(b_gv_last)[None, :]
 
         # Select the FP32 matrix instruction for this BF16 variable-length state tile.
-        if IS_VARLEN and K == 96 and V == 128 and b_q.dtype == tl.bfloat16 and b_do.dtype == tl.bfloat16:
+        if (
+            IS_VARLEN
+            and ((K == 96 and V == 128) or (K == 100 and V == 100))
+            and b_q.dtype == tl.bfloat16
+            and b_do.dtype == tl.bfloat16
+        ):
             b_dh += tl.dot(b_q.to(tl.float32), b_do.to(tl.float32), input_precision="ieee")
         else:
             b_dh += tl.dot(b_q, b_do.to(b_q.dtype))
