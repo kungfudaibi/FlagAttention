@@ -67,6 +67,8 @@ def minimax_m3_index_score(
     if page_major and batch == num_idx_heads == 1 and total_q == max_query_len and head_dim == 128:
         if (total_q, max_block) == (1024, 128):
             pages_per_program = 32
+            if os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+                block_size_q = 128
         elif os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
             block_size_q, pages_per_program = {
                 (128, 32): (64, 4),

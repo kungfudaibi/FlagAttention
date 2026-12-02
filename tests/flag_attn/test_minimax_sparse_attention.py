@@ -1105,7 +1105,8 @@ def test_c200_grouped_page_mask_high_bit(monkeypatch, q_len):
 @pytest.mark.skipif(test_backend.device != "gcu", reason="C200 page-parallel scoring")
 @pytest.mark.parametrize(
     ("q_len", "capacity", "row_tile", "page_groups"),
-    [(128, 4096, 64, 8), (512, 4096, 64, 2), (4096, 16384, 256, 4), (8192, 16384, 512, 8)],
+    [(128, 4096, 64, 8), (512, 4096, 64, 2), (1024, 16384, 128, 4),
+     (4096, 16384, 256, 4), (8192, 16384, 512, 8)],
 )
 def test_c200_prefill_score_tiles(monkeypatch, q_len, capacity, row_tile, page_groups):
     from flag_attn.runtime.backend._enflame.msa import index_topk
@@ -1132,7 +1133,8 @@ def test_c200_prefill_score_tiles(monkeypatch, q_len, capacity, row_tile, page_g
             data.idx_q, data.index_kv_cache, data.block_table, data.cu_q,
             data.seq_lens, data.prefix_lens, q_len, capacity, 1,
         )[0].cpu())
-    assert grids == [(q_len // 64, 1), (q_len // row_tile, 1, page_groups)]
+    base_grid = (q_len // 64, 1, 4) if q_len == 1024 else (q_len // 64, 1)
+    assert grids == [base_grid, (q_len // row_tile, 1, page_groups)]
     visible = torch.arange(capacity // BLOCK)[None, :] <= (seq_len - q_len + torch.arange(q_len)[:, None]) // BLOCK
     assert torch.equal(scores[0][visible], scores[1][visible])
 
