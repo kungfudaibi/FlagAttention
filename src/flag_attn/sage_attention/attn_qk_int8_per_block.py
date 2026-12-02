@@ -363,7 +363,9 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     )
     pv_fp32 = (
         is_biv150 and tensor_layout == "HND" and q.shape == k.shape == v.shape
-        and b == 4 and h_qo == 32 and head_dim == 128 and 512 <= qo_len <= 32768
+        and b == 4 and h_qo == 32
+        and ((head_dim == 128 and 512 <= qo_len <= 32768)
+             or (head_dim == 64 and qo_len in (1024, 2048, 4096)))
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
         and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
         and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
@@ -457,7 +459,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
             ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, ALIGNED_Q_LOAD=dynamic_aligned and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=ragged_len,
-            num_warps=4 if head_dim == 64 else 8,
+            num_warps=4 if head_dim == 64 and not pv_fp32 else 8,
             num_stages=num_stages,
             **launch_options)
 
