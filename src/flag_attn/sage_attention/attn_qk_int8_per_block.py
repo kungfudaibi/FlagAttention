@@ -247,7 +247,9 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         and ((h_qo == h_kv == 1 and qo_len == 129 and kv_len in (70, 257) and maxnreg == 168)
              or (h_qo == h_kv == 2 and qo_len == kv_len and qo_len in (512, 1024) and maxnreg is None))
     )
-    stable_additive = additive_pv
+    # The first full K64 tile can be entirely -inf before a later tile supplies a valid key.
+    stable_additive = (additive_d128 and kv_len >= 64 and q.dtype == k.dtype == torch.int8
+                       and v.dtype == torch.float16 and output_dtype in (torch.float16, torch.bfloat16))
     num_stages = 3 if head_dim == 64 else 4
     if pv_fp32:
         BLOCK_M = 256

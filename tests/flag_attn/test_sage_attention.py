@@ -156,3 +156,29 @@ def test_forward_supports_masks_and_partial_blocks(mask_kind, kv_len):
 
     torch.testing.assert_close(actual.float(), expected, atol=2e-2, rtol=2e-2)
     torch.testing.assert_close(actual_lse, expected_lse, atol=2e-2, rtol=2e-2)
+
+
+@pytest.mark.sage_attention
+@pytest.mark.skipif(
+    not (test_backend.runtime.device.vendor_name == "iluvatar" and test_backend.is_available()
+         and test_backend.get_device_name() == "Iluvatar BI-V150 OAM"),
+    reason="BI-V150 additive-mask online normalization regression",
+)
+@pytest.mark.parametrize("prefix_bias,last_bias", [(float("-inf"), 0.0), (-2e6, -1.95e6)])
+def test_additive_mask_only_last_partial_tile_contributes(prefix_bias, last_bias):
+    # The only contributing key is the first lane in the trailing partial K64 tile.
+    q = torch.ones((1, 1, 1, 128), dtype=torch.float16, device=test_backend.device)
+    k = torch.ones((1, 1, 65, 128), dtype=q.dtype, device=q.device)
+    v = torch.zeros_like(k)
+    v[..., -1, :] = 3.0
+    mask = torch.full((1, 1, 1, 65), prefix_bias, dtype=torch.float32, device=q.device)
+    mask[..., -1] = last_bias
+    q8, qs, k8, ks = per_block_int8(q, k)
+    out, lse = sage_attention(q8, k8, v, qs, ks, attn_mask=mask, return_lse=True)
+    # All other probabilities vanish. Build the one remaining logit in log2 units.
+    q_last = q8.float() * qs[..., :1, None]
+    k_last = k8[..., -1:, :].float() * ks[..., -1:, None]
+    expected_lse = (q_last * k_last).sum(dim=-1) + last_bias
+    torch.testing.assert_close(out, v[..., -1:, :], rtol=0, atol=0.002)
+    atol = 0.25 if last_bias < -1e6 else 2e-5
+    torch.testing.assert_close(lse, expected_lse, rtol=0, atol=atol)
