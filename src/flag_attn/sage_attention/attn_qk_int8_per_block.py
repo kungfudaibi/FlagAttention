@@ -388,7 +388,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
              or (qo_len != kv_len and head_dim == 128 and 256 <= min(qo_len, kv_len)
                  and max(qo_len, kv_len) <= 32768))
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
-        and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
+        and output_dtype in (torch.float16, torch.bfloat16) and attn_mask is None
         and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
     )
     # The four-stage additive-mask kernel exceeds BI-V150 shared memory at D128.
