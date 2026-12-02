@@ -116,7 +116,7 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
 
     if (tensor_layout == "HND" and km is None and BLKQ == 128 and BLKK == 64
             and q.shape == k.shape and b == 4 and h_qo == 32 and head_dim == 128
-            and 512 <= qo_len <= 4096 and q.dtype == k.dtype == torch.float16
+            and (512 <= qo_len <= 4096 or qo_len in (8192, 16384, 32768)) and q.dtype == k.dtype == torch.float16
             and q.device == k.device and q.device.type == "cuda"
             and q.is_contiguous() and k.is_contiguous()):
         from flag_attn import runtime
