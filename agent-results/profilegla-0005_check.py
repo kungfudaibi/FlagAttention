@@ -251,7 +251,12 @@ def check_side_trees():
               and got.get("head_equals_code_sha") in (True, False)
               and bool(got.get("fused")) == bool(fused)
               and got.get("epilogue_present") is has_epi
-              and got.get("switch_flag") is bool(fused)
+              # The baseline tree has no epilogue.py, so the module flag does
+              # not exist there; a missing flag is only acceptable for the
+              # eager side of a tree that genuinely lacks the file.
+              and (got.get("switch_flag") is bool(fused)
+                   or (not fused and not has_epi
+                       and got.get("switch_flag") is None))
               and got.get("pci", "").endswith(EXPECTED_PCI)
               and got.get("device") == HOST_DEVICE_INDEX
               and str(tree) in got.get("flag_attn", ""))
