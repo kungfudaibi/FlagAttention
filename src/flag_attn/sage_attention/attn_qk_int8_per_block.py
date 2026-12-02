@@ -130,7 +130,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_M: tl.constexpr,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
-              RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
+              RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
               ):
     start_m = tl.program_id(0)
 
@@ -174,11 +174,20 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
             q_scale_second = tl.load(Q_scale_ptr + 1, mask=start_m * BLOCK_M + 128 < qo_len, other=1.0)
     else:
         q_scale_second = q_scale
+    prefix: tl.constexpr = RAGGED_KV_LEN // BLOCK_N * BLOCK_N if RAGGED_KV_LEN else ALIGNED_KV_LEN
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, ALIGNED_KV_LEN, MASKED_PV, ADDITIVE_PV
+                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix, MASKED_PV, ADDITIVE_PV
                                     )
+    if RAGGED_KV_LEN:
+        acc, l_i, m_i = _attn_fwd_inner(
+            acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, RAGGED_KV_LEN - prefix,
+            K_ptrs + prefix * stride_kn, K_scale_ptr + prefix // 64, V_ptrs + prefix * stride_vn,
+            stride_kn, stride_vn, start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
+            BLOCK_M, HEAD_DIM, BLOCK_N, 4 - STAGE, offs_m, offs_n,
+            PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, 0, MASKED_PV, ADDITIVE_PV,
+        )
     denominator = tl.where(l_i == 0, 1.0, l_i) if ZERO_NORM else l_i
     if STABLE_ADDITIVE:
         denominator = tl.where(l_i == 0.0, float("nan"), denominator)
@@ -345,6 +354,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
         STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
         ALIGNED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 == 0 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+        RAGGED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 else 0,
         num_warps=4 if head_dim == 64 else 8,
         num_stages=num_stages,
         **launch_options)
