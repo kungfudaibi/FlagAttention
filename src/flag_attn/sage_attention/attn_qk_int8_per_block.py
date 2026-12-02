@@ -146,7 +146,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
               RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, IS_Q_TAIL: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
-              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False,
+              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False, RECTANGULAR: tl.constexpr = False,
               ):
     start_m = tl.program_id(0)
 
@@ -181,13 +181,13 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
 
     if ALIGNED_Q_LOAD and BLOCK_M == 256:
         q = tl.load(Q_ptrs)
-    elif BLOCK_M == 256 and (not ALIGNED_KV_LEN or ALIGNED_KV_LEN % 256 != 0):
+    elif BLOCK_M == 256 and (RECTANGULAR or not ALIGNED_KV_LEN or ALIGNED_KV_LEN % 256 != 0):
         q = tl.load(Q_ptrs, mask=offs_m[:, None] < qo_len, other=0)
     else:
         q = tl.load(Q_ptrs, mask=offs_m[:, None] < qo_len)
     q_scale = tl.load(Q_scale_ptr)
     if BLOCK_M == 256:
-        if ALIGNED_KV_LEN and ALIGNED_KV_LEN % 256 == 0:
+        if not RECTANGULAR and ALIGNED_KV_LEN and ALIGNED_KV_LEN % 256 == 0:
             q_scale_second = tl.load(Q_scale_ptr + 1)
         else:
             q_scale_second = tl.load(Q_scale_ptr + 1, mask=q_origin + start_m * BLOCK_M + 128 < qo_len, other=1.0)
@@ -382,9 +382,11 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     )
     pv_fp32 = (
         is_biv150 and tensor_layout == "HND" and k.shape == v.shape
-        and k.shape == (b, h_kv, qo_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
+        and k.shape == (b, h_kv, kv_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
         and 1 <= b <= 4 and h_qo == 32
-        and head_dim in (64, 128) and 512 <= qo_len <= 32768
+        and ((qo_len == kv_len and head_dim in (64, 128) and 512 <= qo_len <= 32768)
+             or (qo_len != kv_len and head_dim == 128 and 256 <= min(qo_len, kv_len)
+                 and max(qo_len, kv_len) <= 32768))
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
         and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
         and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
@@ -479,7 +481,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, ALIGNED_Q_LOAD=(dynamic_aligned or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, RECTANGULAR=pv_fp32 and qo_len != kv_len, ALIGNED_Q_LOAD=((dynamic_aligned and qo_len == kv_len) or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=ragged_len,
             num_warps=4 if head_dim == 64 and not pv_fp32 else 8,
             num_stages=num_stages,

@@ -73,7 +73,7 @@ def _quant_block(Input, Output, Scale, head, block, length,
 
 @triton.jit
 def _quant_qk(Q, K, Q8, K8, QS, KS, sm_scale, T, C: tl.constexpr, STATIC_T: tl.constexpr,
-              Q_FULL: tl.constexpr, K_FULL: tl.constexpr, Q_PER_KV: tl.constexpr = 1):
+              Q_FULL: tl.constexpr, K_FULL: tl.constexpr, Q_PER_KV: tl.constexpr = 1, KV_T=None):
     length = STATIC_T if STATIC_T else T
     block = tl.program_id(0)
     head = tl.program_id(1)
@@ -87,7 +87,8 @@ def _quant_qk(Q, K, Q8, K8, QS, KS, sm_scale, T, C: tl.constexpr, STATIC_T: tl.c
             q_block = block % q_blocks
         _quant_block(Q, Q8, QS, q_head, q_block, length, sm_scale, C, 128, Q_FULL)
     else:
-        _quant_block(K, K8, KS, head, block - first_k, length, 1.0, C, 64, K_FULL)
+        key_length = length if KV_T is None else KV_T
+        _quant_block(K, K8, KS, head, block - first_k, key_length, 1.0, C, 64, K_FULL)
 
 
 def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layout="HND"):
@@ -123,9 +124,11 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
         sm_scale = head_dim**-0.5
 
     if (tensor_layout == "HND" and km is None and BLKQ == 128 and BLKK == 64
-            and k.shape == (b, h_kv, qo_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
+            and k.shape == (b, h_kv, kv_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
             and 1 <= b <= 4 and h_qo == 32
-            and head_dim in (64, 128) and 512 <= qo_len <= 32768
+            and ((qo_len == kv_len and head_dim in (64, 128) and 512 <= qo_len <= 32768)
+                 or (qo_len != kv_len and head_dim == 128 and 256 <= min(qo_len, kv_len)
+                     and max(qo_len, kv_len) <= 32768))
             and q.dtype == k.dtype == torch.float16
             and q.device == k.device and q.device.type == "cuda"
             and q.is_contiguous() and k.is_contiguous()):
@@ -135,7 +138,8 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
             grid = (q_per_kv * triton.cdiv(qo_len, 128) + triton.cdiv(kv_len, 64), b * h_kv)
             _quant_qk[grid](q, k, q_int8, k_int8, q_scale, k_scale,
                             sm_scale * 1.44269504, T=qo_len, C=head_dim, STATIC_T=qo_len if qo_len <= 4096 or qo_len % 128 else 0,
-                            Q_FULL=qo_len % 128 == 0, K_FULL=qo_len % 64 == 0, Q_PER_KV=q_per_kv,
+                            Q_FULL=qo_len % 128 == 0, K_FULL=kv_len % 64 == 0, Q_PER_KV=q_per_kv,
+                            KV_T=None if kv_len == qo_len else kv_len,
                             num_warps=16 if qo_len <= 1024 and qo_len % 128 == 0 else 8)
             return q_int8, q_scale, k_int8, k_scale
 
