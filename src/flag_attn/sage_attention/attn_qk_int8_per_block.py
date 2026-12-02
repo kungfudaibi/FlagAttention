@@ -146,7 +146,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
               RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, IS_Q_TAIL: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
-              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False, RECTANGULAR: tl.constexpr = False, INTERLEAVE_HEADS: tl.constexpr = False,
+              DYNAMIC_ALIGNED: tl.constexpr = False, ALIGNED_Q_LOAD: tl.constexpr = False, RECTANGULAR: tl.constexpr = False, INTERLEAVE_HEADS: tl.constexpr = False, ROW_INV: tl.constexpr = False,
               ):
     start_m = tl.program_id(0)
 
@@ -295,7 +295,10 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     denominator = tl.where(l_i == 0, 1.0, l_i) if ZERO_NORM else l_i
     if STABLE_ADDITIVE:
         denominator = tl.where(l_i == 0.0, float("nan"), denominator)
-    acc = acc / denominator[:, None]
+    if ROW_INV:
+        acc = acc * (1.0 / denominator)[:, None]
+    else:
+        acc = acc / denominator[:, None]
     tl.store(O_block_ptr, acc.to(Out.type.element_ty), mask = (offs_m[:, None] < qo_len))
 
     if RETURN_LSE:
@@ -503,6 +506,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
+            ROW_INV=(pv_fp32 and b == 4 and h_qo == h_kv == 32 and qo_len == kv_len and head_dim == 128 and qo_len in (1024, 2048) and output_dtype == torch.bfloat16 and not return_lse),
             INTERLEAVE_HEADS=interleave_heads and not is_q_tail,
             ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, RECTANGULAR=pv_fp32 and qo_len != kv_len, ALIGNED_Q_LOAD=((dynamic_aligned and qo_len == kv_len) or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=ragged_len,
