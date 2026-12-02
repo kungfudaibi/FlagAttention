@@ -190,7 +190,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
         if ALIGNED_KV_LEN and ALIGNED_KV_LEN % 256 == 0:
             q_scale_second = tl.load(Q_scale_ptr + 1)
         else:
-            q_scale_second = tl.load(Q_scale_ptr + 1, mask=start_m * BLOCK_M + 128 < qo_len, other=1.0)
+            q_scale_second = tl.load(Q_scale_ptr + 1, mask=q_origin + start_m * BLOCK_M + 128 < qo_len, other=1.0)
     else:
         q_scale_second = q_scale
     prefix_tag: tl.constexpr = RAGGED_KV_LEN // BLOCK_N * BLOCK_N if RAGGED_KV_LEN else ALIGNED_KV_LEN
@@ -448,8 +448,10 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         launch_options["maxnreg"] = maxnreg
 
     launches = [(grid, BLOCK_M, False)]
-    if pv_fp32 and 0 < qo_len % 256 <= 128:
-        tail_block = max(16, triton.next_power_of_2(qo_len % 256))
+    q_remainder = qo_len % 256
+    if pv_fp32 and (0 < q_remainder <= 128 or
+                    (qo_len > 4096 and q_remainder > 130 and q.data_ptr() % 64 == 0)):
+        tail_block = max(16, triton.next_power_of_2(q_remainder))
         launches = [((qo_len // 256, h_qo, b), 256, False), ((1, h_qo, b), tail_block, True)]
 
     dynamic_aligned = pv_fp32 and kv_len % 1024 == 0
