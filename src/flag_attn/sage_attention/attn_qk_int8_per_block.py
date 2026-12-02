@@ -200,6 +200,31 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
         l_i = l_i * alpha + weight
         acc = tl.fma(weight.to(tl.float16).to(tl.float32)[:, None], v_last.to(tl.float32)[None, :], acc * alpha[:, None])
         m_i = next_m
+    elif RAGGED_KV_LEN and RAGGED_KV_LEN - prefix == 2:
+        k_head = K + off_z * stride_kz + (off_h // num_kv_groups) * stride_kh
+        v_head = V + off_z * stride_vz + (off_h // num_kv_groups) * stride_vh
+        k_last = tl.load(k_head + prefix * stride_kn + offs_k)
+        v_last = tl.load(v_head + prefix * stride_vn + offs_k)
+        k_scale_last = tl.load(K_scale_ptr + prefix // 64)
+        q_row_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, q_scale_second)
+        score_scale = q_row_scale * k_scale_last
+        q_int = q.to(tl.int32)
+        score = tl.sum(q_int * k_last[None, :].to(tl.int32), axis=1).to(tl.float32) * score_scale
+        next_m = tl.maximum(m_i, score)
+        k_second = tl.load(k_head + (prefix + 1) * stride_kn + offs_k)
+        v_second = tl.load(v_head + (prefix + 1) * stride_vn + offs_k)
+        score_second = tl.sum(q_int * k_second[None, :].to(tl.int32), axis=1).to(tl.float32) * score_scale
+        next_m = tl.maximum(next_m, score_second)
+        alpha = tl.math.exp2(m_i - next_m)
+        weight = tl.math.exp2(score - next_m)
+        weight_sum = weight
+        contribution = weight.to(tl.float16).to(tl.float32)[:, None] * v_last.to(tl.float32)[None, :]
+        weight_second = tl.math.exp2(score_second - next_m)
+        weight_sum += weight_second
+        contribution += weight_second.to(tl.float16).to(tl.float32)[:, None] * v_second.to(tl.float32)[None, :]
+        l_i = l_i * alpha + weight_sum
+        acc = acc * alpha[:, None] + contribution
+        m_i = next_m
     elif RAGGED_KV_LEN:
         remaining: tl.constexpr = RAGGED_KV_LEN - prefix
         if remaining <= 64:
