@@ -86,7 +86,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_M: tl.constexpr,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
-              RETURN_LSE: tl.constexpr, PV_FP32: tl.constexpr,
+              RETURN_LSE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr,
               ):
     start_m = tl.program_id(0)
 
@@ -111,7 +111,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
         mask_ptrs = mask + (off_z * stride_maskz + off_h * stride_maskh) + offs_m[:, None] * stride_maskm + offs_n[None, :] * stride_maskn
 
     m_i = tl.zeros([BLOCK_M], dtype=tl.float32) - float("inf")
-    l_i = tl.zeros([BLOCK_M], dtype=tl.float32) + 1.0
+    l_i = tl.full([BLOCK_M], 0.0 if ZERO_NORM else 1.0, dtype=tl.float32)
     acc = tl.zeros([BLOCK_M, HEAD_DIM], dtype=tl.float32)
 
     q = tl.load(Q_ptrs, mask = offs_m[:, None] < qo_len)
@@ -121,7 +121,8 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
                                     4 - STAGE, offs_m, offs_n, PV_FP32
                                     )
-    acc = acc / l_i[:, None]
+    denominator = tl.where(l_i == 0, 1.0, l_i) if ZERO_NORM else l_i
+    acc = acc / denominator[:, None]
     tl.store(O_block_ptr, acc.to(Out.type.element_ty), mask = (offs_m[:, None] < qo_len))
 
     if RETURN_LSE:
@@ -161,16 +162,26 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     else:
         stride_bz_mask, stride_h_mask, stride_m_mask, stride_n_mask = 0, 0, 0, 0
 
+    from flag_attn import runtime
+    is_biv150 = (
+        q.device.type == "cuda"
+        and runtime.device.vendor_name == "iluvatar"
+        and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM"
+    )
+    pv_fp32 = (
+        is_biv150 and tensor_layout == "HND" and q.shape == k.shape == v.shape
+        and b == 4 and h_qo == 32 and head_dim == 128 and qo_len in (1024, 2048, 4096)
+        and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
+        and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
+        and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
+    )
+    # The four-stage additive-mask kernel exceeds BI-V150 shared memory at D128.
+    additive_d128 = is_biv150 and head_dim == 128 and attn_mask is not None and attn_mask.dtype == torch.float32
     num_stages = 3 if head_dim == 64 else 4
-    if (tensor_layout == "HND" and q.shape == k.shape == v.shape
-            and b == 4 and h_qo == 32 and head_dim == 128 and qo_len in (1024, 2048, 4096)
-            and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
-            and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
-            and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
-            and q.device.type == "cuda"):
-        from flag_attn import runtime
-        if runtime.device.vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
-            num_stages = 1
+    if pv_fp32 or additive_d128:
+        num_stages = 1
+    # BI's unmasked and additive paths can retain the initial unit in the first softmax sum.
+    zero_norm = is_biv150 and (attn_mask is None or attn_mask.dtype != torch.bool)
 
     HEAD_DIM_K = head_dim
     num_kv_groups = h_qo // h_kv
@@ -197,7 +208,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         qo_len, kv_len,
         h_qo, num_kv_groups,
         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
-        STAGE=stage, RETURN_LSE=return_lse, PV_FP32=(num_stages == 1),
+        STAGE=stage, RETURN_LSE=return_lse, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
         num_warps=4 if head_dim == 64 else 8,
         num_stages=num_stages,
         **launch_options)
