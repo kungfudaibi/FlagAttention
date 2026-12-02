@@ -25,100 +25,106 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
                     ):
     lo, hi = 0, ALIGNED_KV_LEN if ALIGNED_KV_LEN else kv_len
-    for start_n in range(lo, hi, BLOCK_N):
-        start_n = tl.multiple_of(start_n, BLOCK_N)
-        mask_block = None
-        skip = False
-        if mask_ptrs is not None:
-            if mask_ptrs.dtype.element_ty == tl.int1:
-                mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=False)
-                if tl.max(mask_block) == 0:
-                    if PARTIAL_BOOL:
-                        # Keep the same Q128/K64 visibility decision as the original algorithm.
-                        parent_m = (start_m // 8) * 128 + tl.arange(0, 128)
-                        parent = tl.load(parent_mask_ptrs + start_n * stride_maskn,
-                                         mask=(parent_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=False)
-                        skip = tl.max(parent) == 0
-                    else:
-                        skip = True
-            else:
-                mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=-float("inf") if STABLE_ADDITIVE or SHORT_ADDITIVE else -1.0e6)
-        if not skip:
-            if ALIGNED_KV_LEN:
-                k = tl.load(K_ptrs)
-            else:
-                k_mask = offs_n[None, :] < (kv_len - start_n)
-                if (SHORT_ADDITIVE and BLOCK_M == 16) or PV_FP32:
-                    k = tl.load(K_ptrs, mask=k_mask, other=0)
+    group: tl.constexpr = (
+        4 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (4 * BLOCK_N) == 0 else
+        2 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (2 * BLOCK_N) == 0 else 1
+    )
+    for group_start in range(lo, hi, group * BLOCK_N):
+        for lane in tl.static_range(group):
+            start_n = group_start + lane * BLOCK_N
+            start_n = tl.multiple_of(start_n, BLOCK_N)
+            mask_block = None
+            skip = False
+            if mask_ptrs is not None:
+                if mask_ptrs.dtype.element_ty == tl.int1:
+                    mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=False)
+                    if tl.max(mask_block) == 0:
+                        if PARTIAL_BOOL:
+                            # Keep the same Q128/K64 visibility decision as the original algorithm.
+                            parent_m = (start_m // 8) * 128 + tl.arange(0, 128)
+                            parent = tl.load(parent_mask_ptrs + start_n * stride_maskn,
+                                             mask=(parent_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=False)
+                            skip = tl.max(parent) == 0
+                        else:
+                            skip = True
                 else:
-                    k = tl.load(K_ptrs, mask=k_mask)
-            k_scale = tl.load(K_scale_ptr)
-            if BLOCK_N == 128:
+                    mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=-float("inf") if STABLE_ADDITIVE or SHORT_ADDITIVE else -1.0e6)
+            if not skip:
                 if ALIGNED_KV_LEN:
-                    right_scale = tl.load(K_scale_ptr + 1)
+                    k = tl.load(K_ptrs)
                 else:
-                    right_scale = tl.load(K_scale_ptr + 1, mask=start_n + 64 < kv_len, other=1.0)
-                if BLOCK_M == 256:
-                    row0 = tl.where(offs_n < 64, q_scale * k_scale, q_scale * right_scale)
-                    row1 = tl.where(offs_n < 64, q_scale_second * k_scale, q_scale_second * right_scale)
-                    scale = tl.where((tl.arange(0, BLOCK_M) < 128)[:, None], row0[None, :], row1[None, :])
+                    k_mask = offs_n[None, :] < (kv_len - start_n)
+                    if (SHORT_ADDITIVE and BLOCK_M == 16) or PV_FP32:
+                        k = tl.load(K_ptrs, mask=k_mask, other=0)
+                    else:
+                        k = tl.load(K_ptrs, mask=k_mask)
+                k_scale = tl.load(K_scale_ptr)
+                if BLOCK_N == 128:
+                    if ALIGNED_KV_LEN:
+                        right_scale = tl.load(K_scale_ptr + 1)
+                    else:
+                        right_scale = tl.load(K_scale_ptr + 1, mask=start_n + 64 < kv_len, other=1.0)
+                    if BLOCK_M == 256:
+                        row0 = tl.where(offs_n < 64, q_scale * k_scale, q_scale * right_scale)
+                        row1 = tl.where(offs_n < 64, q_scale_second * k_scale, q_scale_second * right_scale)
+                        scale = tl.where((tl.arange(0, BLOCK_M) < 128)[:, None], row0[None, :], row1[None, :])
+                    else:
+                        k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
+                if BLOCK_M == 256 and BLOCK_N <= 64:
+                    row_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, q_scale_second)
+                    scale = (row_scale * k_scale)[:, None]
+                elif not (BLOCK_M == 256 and BLOCK_N == 128):
+                    scale = q_scale * k_scale
+                qk = tl.dot(q, k).to(tl.float32) * scale
+
+                if mask_block is not None:
+                    if mask_block.dtype == tl.int1:
+                        qk = qk + tl.where(mask_block, 0, -1.0e6)
+                    else:
+                        qk = qk + mask_block
+                elif PV_FP32 and not ALIGNED_KV_LEN:
+                    qk = tl.where(k_mask, qk, -float("inf"))
+                elif not ALIGNED_KV_LEN:
+                    qk += tl.where(k_mask, 0, -1.0e6)
+
+                m_ij = tl.maximum(m_i, tl.max(qk, 1))
+                center = tl.where(m_ij == -float("inf"), 0.0, m_ij) if STABLE_ADDITIVE or SHORT_ADDITIVE else m_ij
+                qk = qk - center[:, None]
+                p = tl.math.exp2(qk)
+                l_ij = tl.sum(p, 1)
+
+                alpha = tl.math.exp2(m_i - center)
+                l_i = l_i * alpha + l_ij
+
+                acc = acc * alpha[:, None]
+
+                if ALIGNED_KV_LEN:
+                    v = tl.load(V_ptrs)
                 else:
-                    k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
-            if BLOCK_M == 256 and BLOCK_N <= 64:
-                row_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, q_scale_second)
-                scale = (row_scale * k_scale)[:, None]
-            elif not (BLOCK_M == 256 and BLOCK_N == 128):
-                scale = q_scale * k_scale
-            qk = tl.dot(q, k).to(tl.float32) * scale
+                    if (SHORT_ADDITIVE and BLOCK_M == 16) or PV_FP32:
+                        v = tl.load(V_ptrs, mask=offs_n[:, None] < (kv_len - start_n), other=0)
+                    else:
+                        v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
+                p = p.to(tl.float16)
 
-            if mask_block is not None:
-                if mask_block.dtype == tl.int1:
-                    qk = qk + tl.where(mask_block, 0, -1.0e6)
-                else:
-                    qk = qk + mask_block
-            elif PV_FP32 and not ALIGNED_KV_LEN:
-                qk = tl.where(k_mask, qk, -float("inf"))
-            elif not ALIGNED_KV_LEN:
-                qk += tl.where(k_mask, 0, -1.0e6)
-
-            m_ij = tl.maximum(m_i, tl.max(qk, 1))
-            center = tl.where(m_ij == -float("inf"), 0.0, m_ij) if STABLE_ADDITIVE or SHORT_ADDITIVE else m_ij
-            qk = qk - center[:, None]
-            p = tl.math.exp2(qk)
-            l_ij = tl.sum(p, 1)
-
-            alpha = tl.math.exp2(m_i - center)
-            l_i = l_i * alpha + l_ij
-
-            acc = acc * alpha[:, None]
-
-            if ALIGNED_KV_LEN:
-                v = tl.load(V_ptrs)
-            else:
-                if (SHORT_ADDITIVE and BLOCK_M == 16) or PV_FP32:
-                    v = tl.load(V_ptrs, mask=offs_n[:, None] < (kv_len - start_n), other=0)
-                else:
-                    v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
-            p = p.to(tl.float16)
-
-            if PARTIAL_BOOL:
-                if tl.min(((offs_m >= qo_len) | (tl.max(mask_block.to(tl.int32), 1) != 0)).to(tl.int32),0):
+                if PARTIAL_BOOL:
+                    if tl.min(((offs_m >= qo_len) | (tl.max(mask_block.to(tl.int32), 1) != 0)).to(tl.int32),0):
+                        acc += tl.dot(p, v, out_dtype=tl.float32)
+                    else:
+                        acc += tl.dot(p, v, out_dtype=tl.float16)
+                elif MASKED_PV:
+                    if tl.min(tl.max(mask_block.to(tl.int32), 1), 0):
+                        acc += tl.dot(p, v, out_dtype=tl.float32)
+                    else:
+                        acc += tl.dot(p, v, out_dtype=tl.float16)
+                elif PV_FP32 or ADDITIVE_PV:
                     acc += tl.dot(p, v, out_dtype=tl.float32)
                 else:
                     acc += tl.dot(p, v, out_dtype=tl.float16)
-            elif MASKED_PV:
-                if tl.min(tl.max(mask_block.to(tl.int32), 1), 0):
-                    acc += tl.dot(p, v, out_dtype=tl.float32)
-                else:
-                    acc += tl.dot(p, v, out_dtype=tl.float16)
-            elif PV_FP32 or ADDITIVE_PV:
-                acc += tl.dot(p, v, out_dtype=tl.float32)
-            else:
-                acc += tl.dot(p, v, out_dtype=tl.float16)
-            m_i = m_ij
-        K_ptrs += BLOCK_N * stride_kn
-        K_scale_ptr += BLOCK_N // 64
-        V_ptrs += BLOCK_N * stride_vn
+                m_i = m_ij
+            K_ptrs += BLOCK_N * stride_kn
+            K_scale_ptr += BLOCK_N // 64
+            V_ptrs += BLOCK_N * stride_vn
     return acc, l_i, m_i
 
 @triton.jit
