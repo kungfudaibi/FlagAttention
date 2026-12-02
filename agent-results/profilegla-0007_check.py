@@ -43,6 +43,7 @@ import os
 import re
 import shutil
 import statistics
+import tempfile
 import subprocess
 import sys
 import time
@@ -64,6 +65,7 @@ FUSED_SWITCH = "FLAGGEMS_ENFLAME_GLA_FUSED_EPILOGUE"
 START_SHA = "825342ba4bf8aa735993d1b91f13523bd55ec27e"
 # Leaf gradients every measured arm must reproduce; a comparison that does not
 # name all four is incomplete, not a pass.
+SCREEN_SEED = 20261202
 LEAF_GRADS = ("dq", "dk", "dv", "dg")
 ARM_NAMES = ("official_accumulate", "official_fresh", "aug_accumulate",
              "aug_fresh")
@@ -166,9 +168,11 @@ def _run(cmd, env=None, timeout=5400, cwd=None):
     t0 = time.time()
     proc = subprocess.run(argv, capture_output=True, text=True, env=env,
                           timeout=timeout, cwd=str(cwd or ROOT))
+    keep_output = proc.returncode != 0 or str(SIDE) in map(str, cmd)
     return {"cmd": [str(c) for c in cmd], "rc": proc.returncode,
             "wall_s": round(time.time() - t0, 2),
-            "stdout": proc.stdout[-24000:], "stderr": proc.stderr[-4000:]}
+            "stdout": proc.stdout if keep_output else proc.stdout[-24000:],
+            "stderr": proc.stderr if keep_output else proc.stderr[-4000:]}
 
 
 def _host_load():
@@ -245,6 +249,10 @@ def side_call(*args, extra_env=None, timeout=5400):
     cmd = [PY, str(SIDE), "--tree", str(ROOT), "--expect-sha", run_sha(),
            *args]
     r = _run(cmd, env=_clean_env(extra_env), timeout=timeout)
+    if r["rc"] != 0:
+        sys.stdout.write(r["stdout"])
+        sys.stderr.write(r["stderr"])
+        raise SystemExit(f"FAIL: side command {args!r} exited {r['rc']}")
     rows = []
     for line in r["stdout"].splitlines():
         if line.startswith("PGLA7 "):
@@ -462,19 +470,18 @@ def check_entry(fh):
     return {"entry": entry, "spread_pct": spread}
 
 
-def _screen_once(tag, fh):
-    """One full pass over every candidate; returns {name: summary row}."""
+def _screen_once(tag, fh, ref):
+    """Compare each timed process against an independent seeded reference."""
     results = {}
-    ref = f"/tmp/pgla7-{tag}-ref.pt"
-    try:
-        os.unlink(ref)
-    except OSError:
-        pass
     for name, extra in CANDIDATES:
         rows, r = side_call("--screen", name, "--ref", ref, extra_env=extra,
                             timeout=3600)
         srow = _pick(rows, "samples_ms", r, f"screen {name}")
         _check_tree(rows, r, f"screen {name}")
+        if srow.get("input_seed") != SCREEN_SEED:
+            raise SystemExit(f"FAIL: {name} did not report the frozen input seed {SCREEN_SEED}")
+        if srow.get("wrote_reference"):
+            raise SystemExit(f"FAIL: {name} lost its independent reference")
         flags = {k: v for k, v in srow["flags"].items()
                  if k != "TRITON_F32_DEFAULT"}
         if flags != extra:
@@ -516,8 +523,20 @@ def check_candidates(fh):
     margin exceeds the declared noise floor.  Otherwise the default dispatch
     keeps the title and the round says so.
     """
-    a = _screen_once("screenA", fh)
-    b = _screen_once("screenB", fh)
+    with tempfile.TemporaryDirectory(prefix="pgla7-reference-") as directory:
+        ref = str(Path(directory) / "grads.pt")
+        rows, result = side_call("--write-reference", "--ref", ref)
+        _check_tree(rows, result, "reference")
+        reference = _pick(rows, "reference_sha256", result, "reference")
+        _same_commit(reference.get("sha"), run_sha(), "reference")
+        if (reference.get("input_seed") != SCREEN_SEED
+                or set(reference.get("gradients", [])) != set(LEAF_GRADS)
+                or not Path(ref).is_file() or reference["reference_sha256"] != _sha256(ref)):
+            raise SystemExit("FAIL: reference gradient file does not match its receipt")
+        _emit(fh, "REFERENCE", reference)
+        a = _screen_once("screenA", fh, ref)
+        b = _screen_once("screenB", fh, ref)
+
 
     # A vacuous ranking is not a pass: an empty or partial candidate set would
     # make rank(...)[0] and all(...) below either crash or agree with nothing.
@@ -1078,6 +1097,12 @@ def cmd_selftest():
 
         def make_side(sha, compare_map=None, tree_sha=None):
             def side_call(*args, **kw):
+                if args[0] == "--write-reference":
+                    path = Path(args[2])
+                    path.write_bytes(b"mock reference")
+                    row = {"sha": sha, "input_seed": SCREEN_SEED, "gradients": LEAF_GRADS,
+                           "reference_sha256": _sha256(path)}
+                    return [tree_row(tree_sha or sha), row], {"rc": 0, "stdout": "", "stderr": ""}
                 name = args[1] if len(args) > 1 else "default"
                 row = sample_row(sha, compare=(compare_map or {}).get(name))
                 row["flags"] = dict(flags_of.get(name, {}))

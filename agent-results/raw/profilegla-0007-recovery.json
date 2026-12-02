@@ -1,0 +1,202 @@
+{
+  "kind": "RECOVERY_LEDGER",
+  "task": "PROFILEGLA-0007",
+  "round": "fourth submission: evidence-chain repair only, no new timing samples",
+  "baseline_sha": "825342ba4bf8aa735993d1b91f13523bd55ec27e",
+  "device": {
+    "index": 4,
+    "pci": "0000:63:00.0"
+  },
+  "patch": {
+    "name": "complete-recovery.patch",
+    "sha256": "b34c8687877001bb02b725309101120bb908fb090372ce80221eb029062625f0",
+    "applied_by": "git apply (git apply --check rc=0 first)",
+    "applied_to": "7d716d0e16b12134cc2d5d12b9301ee8ef3f5733",
+    "post_apply_diff_vs_verified_replay_tree": "empty (check.py, side.py, scripts/gla008_drive.py)"
+  },
+  "why": "The third formal verify (20261202T184158Z-21b688be) failed because the first screened candidate wrote the reference itself, leaving compare={} for default. The previous gate correctly rejected the empty comparison; the reference lifetime and the missing .baseline-2ed dependency were the defects.",
+  "preserved_gates": [
+    "frozen-HEAD SHA binding",
+    "ancestor + src/tests/benchmark equivalence",
+    "device/PCI assertion",
+    "all four leaf gradients required and finite",
+    "launch census",
+    "ratio/zero-median guards",
+    "historical-raw provenance labels"
+  ],
+  "real_single_node_evidence": {
+    "reference": {
+      "file": "reference.stdout",
+      "sha": "825342b",
+      "seed": 20261202,
+      "gradients": [
+        "dq",
+        "dk",
+        "dv",
+        "dg"
+      ],
+      "reference_file_sha256": "98d459fca034f2d8a37d9a78e87f2771bd541a4da8056db4f10922c3c06c9def"
+    },
+    "default_compare": {
+      "file": "default-compare.stdout",
+      "median_ms": 541.5851,
+      "launches": 17,
+      "rel_rms": {
+        "dq": 0.0,
+        "dk": 0.0,
+        "dv": 0.0,
+        "dg": 0.0
+      },
+      "finite": true
+    },
+    "guard_node": {
+      "file": "missing-guard.stdout",
+      "result": "1 passed in 243.89s"
+    }
+  },
+  "historical_formal_receipts": {
+    "original_matrix": {
+      "check_id": "20261202T134009Z-11255a69",
+      "commit": "825342b",
+      "exit_code": 0
+    },
+    "original_full_call_ab": {
+      "check_id": "20261202T143621Z-4da31b65",
+      "commit": "825342b",
+      "exit_code": 0
+    }
+  },
+  "offline_cpu_replay": {
+    "driver": "offline-all.py (replays captured real side outputs; no GCU, no new timing)",
+    "verify_rc": 0,
+    "benchmark_rc": 0,
+    "nonzero_with_real_summary_rejected": true,
+    "failed_process_retains_full_streams": [
+      30001,
+      5001
+    ],
+    "selftest": "28/28",
+    "four_arm_replay": "10/10 (real 15-row raw passes; any one arm removed or a two-arm summary fails)",
+    "applied_patch_rerun_stdout": "d381175c2fd83c2514a4a75a562f04cf18fa2a05b873191e31453fb62f3fd50e"
+  },
+  "development_scope": {
+    "device_matrix_rerun": false,
+    "timing_samples_added": false,
+    "note": "All four formal checks (verify, original_matrix, paired, original_full_call_ab) are left to the scheduler on this commit."
+  },
+  "evidence_files": {
+    "complete-recovery.patch": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/complete-recovery.patch",
+      "sha256": "b34c8687877001bb02b725309101120bb908fb090372ce80221eb029062625f0",
+      "bytes": 11329
+    },
+    "reference.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/reference.stdout",
+      "sha256": "c0b2b677ecf185dd259fc1a8d7b1e75b61c0ccc9788a29c740d2bdb890ad868c",
+      "bytes": 1188
+    },
+    "reference.stderr": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/reference.stderr",
+      "sha256": "c4ca38d07c47c88df85b9d4e3e85de0262be57d5003650432e559eb9ae36528c",
+      "bytes": 2019
+    },
+    "default-compare.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/default-compare.stdout",
+      "sha256": "648701d4d0ef2316ed6384d3c83cc7b6b4f80e68dbf80f11cd211d151b6caf82",
+      "bytes": 3769
+    },
+    "default-compare.stderr": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/default-compare.stderr",
+      "sha256": "fe77455c8e9cc585ec7ef5ef874c92d85267b0396622f70015266008b812995a",
+      "bytes": 2381
+    },
+    "missing-guard.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/missing-guard.stdout",
+      "sha256": "542a9df66237fe5e5bc26adccf02eaebb74b4e3f0d9f5a4ec8c892d0581ace45",
+      "bytes": 110
+    },
+    "missing-guard.stderr": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/missing-guard.stderr",
+      "sha256": "593b563d6c427daa37b4740d9a5190ac406f50247a6dff7c42366f8c561288d6",
+      "bytes": 217
+    },
+    "original_matrix.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/original_matrix.stdout",
+      "sha256": "25dc7f33b5b7659302f13e255728cdbb3b1068d6e5f949ac5dd09b7e43568530",
+      "bytes": 2185
+    },
+    "original_matrix.json": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/original_matrix.json",
+      "sha256": "30fd17d1f1fd08459031d59a45661a5a288526ff62c6329ec4afc90a7cf75314",
+      "bytes": 991
+    },
+    "original_full_call_ab.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/original_full_call_ab.stdout",
+      "sha256": "2ffdf36c3ce766e74b60cd5af156cd85063e9d8d68f8be1ebefe78250511fc8d",
+      "bytes": 10048
+    },
+    "original_full_call_ab.json": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/original_full_call_ab.json",
+      "sha256": "dd5a5b0f0873bbab5f38b71ea9e055a0b8dc4a82c669c1beb9b8b59f7a774b05",
+      "bytes": 884
+    },
+    "offline-all.py": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/offline-all.py",
+      "sha256": "fb8fc58f32a4dd8da4977eb064b8c7729cb6d723adb202275d455ca8ec32becb",
+      "bytes": 4866
+    },
+    "applied-replay.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/applied-replay.stdout",
+      "sha256": "d381175c2fd83c2514a4a75a562f04cf18fa2a05b873191e31453fb62f3fd50e",
+      "bytes": 453
+    },
+    "offline-report.json": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/offline-report.json",
+      "sha256": "9d97a936bdad0f7992b54648c4eeeea202e5a1a1cc783941d88f10862501b655",
+      "bytes": 7421
+    },
+    "offline-verify.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/offline-verify.stdout",
+      "sha256": "3885f2a1c1df5c70734c364be2a8422e3d5a8ff8d681bbca6124cae03f48a8ee",
+      "bytes": 7159
+    },
+    "offline-paired.stdout": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/offline-paired.stdout",
+      "sha256": "dca5463da8265274a9cf990d508c87e3f3404d36cd2b8a64b19d9621b428ac0d",
+      "bytes": 16915
+    },
+    "r2/replay-out.txt": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/r2/replay-out.txt",
+      "sha256": "8875a7cd5c389a76a0f8acd2d8c7f8b0f3c6562f4ac5e3469ed5476b93147b10",
+      "bytes": 1941
+    },
+    "r2/real-raw-11590669.jsonl": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/r2/real-raw-11590669.jsonl",
+      "sha256": "115906696f7200a939a0706f47538b1a5c3553e2878036ce261e0a6954dfaf14",
+      "bytes": 8589
+    },
+    "four-arms.patch": {
+      "path": "/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/four-arms.patch",
+      "sha256": "dac15e8dff76a4a01bb00caa95f967fe98e3e37515358d8d8dc6fda8e3e3be13",
+      "bytes": 957
+    }
+  },
+  "submitted_code": {
+    "agent-results/profilegla-0007_check.py": {
+      "sha256": "3ffe2dd424926800291e352933c0f42509010b6790fb46a03bad43c979484ef5",
+      "bytes": 67827
+    },
+    "agent-results/profilegla-0007_side.py": {
+      "sha256": "eec95e24937e0e78deba13acfa2a300a0c4bb699ef20be598d95b4b8d7a78e99",
+      "bytes": 33338
+    },
+    "agent-results/scripts/gla008_drive.py": {
+      "sha256": "60d18094ef017e84b0de4b54dc11cc16f7e77f926f72dbdb65b45c7e8b764492",
+      "bytes": 38673
+    },
+    "agent-results/PROFILEGLA-0007.md": {
+      "sha256": "0fd52168a70a12d3def12808494e2fa7117f113aa6e76575b5eee4be93e058ea",
+      "bytes": 52855
+    }
+  }
+}

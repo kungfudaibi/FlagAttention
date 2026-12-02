@@ -18,6 +18,8 @@ missing sample, a numerical failure, a wrong/incomplete route, or a device
 mismatch; it never manufactures a pass from a partial matrix.
 """
 import argparse
+import atexit
+import functools
 import json
 import os
 import statistics
@@ -30,6 +32,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CASE = ROOT / "agent-results/scripts/gla008_case.py"
 BASE = ROOT / ".baseline-2ed"
+BASE_COMMIT = "2ed35d39831b37c1f6b27627567842bc42b1545f"
+
+
+@functools.lru_cache(maxsize=1)
+def baseline_tree():
+    """Resolve the original comparison sources once per driver invocation."""
+    if BASE.is_dir():
+        head = subprocess.check_output(["git", "-C", str(BASE), "rev-parse", "HEAD"], text=True).strip()
+        if head != BASE_COMMIT:
+            raise RuntimeError(f"comparison tree has unexpected commit {head}")
+        return BASE
+    temp = tempfile.TemporaryDirectory(prefix="gla008-baseline-")
+    atexit.register(temp.cleanup)
+    path = Path(temp.name)
+    subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(path)], check=True)
+    subprocess.run(["git", "-C", str(path), "checkout", "--quiet", "--detach", BASE_COMMIT], check=True)
+    return path
+
+
 RAW = ROOT / "agent-results/raw"
 PY = "/flagos/bin/python"
 CPU = "128-159"
@@ -287,7 +308,7 @@ def probe_one(path, rec, oracle=True, want_mem=False, oracle_base=False):
         # A NaN on both sides is only acceptable as *documented pre-existing*
         # behaviour: the untouched baseline commit must show the same NaN mask
         # through its own default route.  Anything else is a dispatch failure.
-        oldchk = run_case(BASE, case_args(r, extra + ["--compare", ref_path,
+        oldchk = run_case(baseline_tree(), case_args(r, extra + ["--compare", ref_path,
                                                       "--tag", "oldchk_" + tag]))
         oldchk["side"] = "old_commit_check"
         append(path, oldchk)
@@ -345,7 +366,7 @@ def probe_one(path, rec, oracle=True, want_mem=False, oracle_base=False):
     # FP16 additionally compares against the exact pre-GLA-006 commit.  This is
     # a code-continuity check, not a second numerical oracle.
     if r["dtype"] == "fp16" and grade == "pass":
-        old = run_case(BASE, case_args(r, extra + ["--force-fallback",
+        old = run_case(baseline_tree(), case_args(r, extra + ["--force-fallback",
                                                    "--compare", ref_path,
                                                    "--tag", "old_" + tag]))
         old["side"] = "old_commit"
@@ -518,7 +539,7 @@ def default_route_probe(path):
                       f"gla008_default_{dtype}_{shape[0]}x{shape[1]}.pt")
             common = ["--samples", "1", "--warmup", "0", "--no-timing"]
             # Old tree with its own default route (no route forcing).
-            fb = run_case(BASE, case_args(rec, common + ["--save", ref]))
+            fb = run_case(baseline_tree(), case_args(rec, common + ["--save", ref]))
             fb["side"] = "baseline_exact"
             append(path, fb)
             df = run_case(ROOT, case_args(rec, common + ["--compare", ref]))
@@ -698,7 +719,7 @@ def main():
                                      f"{[x for x in cold['parallel'].get('compare', []) if not x['ok']]}")
                 preexisting = None
                 if g == "shared_nan":
-                    oldc = run_case(BASE, case_args(
+                    oldc = run_case(baseline_tree(), case_args(
                         base_rec, ["--samples", "1", "--warmup", "0",
                                    "--no-timing", "--compare", ref,
                                    "--tag", f"oldchk_{tag}"]))

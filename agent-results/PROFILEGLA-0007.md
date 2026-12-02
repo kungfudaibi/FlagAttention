@@ -31,6 +31,8 @@
 
 **保留的实现**：无新增候选。本轮在固定形状上筛了四个派发候选（默认、`FUSED_EPILOGUE`、`FUSED_STATE_SCAN`、`KEEP_G_CUMSUM`），四者叶子梯度**逐位相同**（`rel_rms = 0.0`）；**六遍独立筛查出现三个不同的"第一名"**，按预注册规则（同一候选两遍第一且领先 >8.9%）**无法排序**，"同口径最快正确实现"仍是 **`825342b` 的默认派发**（17 次 launch）。SHA、入口、逐内核派发参数见 §4，作为下一轮的无探针 A/B 对照。
 
+本修订（第四次提交）只打通证据链，不改结论：撤回 2.32–5.72% 不变，"最快正确实现仍是默认派发"不变，也没有新增计时样本。新增的 reference / default / guard 证据只用于证明检查器现在能在同提交、同 seed 上给出完整四梯度比较。
+
 ## 1. 验收条件与本轮证据
 
 | 验收条件 | 证据位置 | 结果 |
@@ -45,7 +47,7 @@
 | 每个主要测量形状上有同设备、同口径、正确性通过的最快实现，并记录 SHA/入口/派发 | §4（四个候选，两遍独立筛查，含数值门与 launch 数） | **部分**：两遍赢家不一致，按噪声门判据无排序，保留默认派发 |
 | 诚实报告未达成项 | §8 | 已列 |
 | 一个可证伪的后续假设 **或** 终止理由 | §9 | 已给 |
-| 既有测试 | `--verify` 内 `pytest tests/flag_attn/test_chunk_gla.py tests/flag_attn/test_gla_dtype_dispatch.py -q` | **未达成**：1 failed / 32 passed；在 `825342b` 纯净 worktree 上同样复现，属既有环境缺陷（§7.2） |
+| 既有测试 | `--verify` 内 `pytest tests/flag_attn/test_chunk_gla.py tests/flag_attn/test_gla_dtype_dispatch.py -q`；原失败节点单跑见 `missing-guard.stdout` | **原失败节点已修复并实跑通过**（`1 passed in 243.89s`）；完整 33 节点矩阵待调度器在本次提交上正式执行（§7.2、§7.6） |
 | 只提交本轮产物、不推送/PR/合并 | §10 | 通过 |
 
 ## 2. 方法：为什么这次的上限可信，而 0006 的不可信
@@ -294,16 +296,16 @@ else:                                   verdict = WITHDRAW
 | 判定 | 四次全部 **WITHDRAW** |
 | grad 归因 | ×2.877 / ×2.731 / ×2.859，`falsified=False` |
 | 候选筛查 | 6 遍、3 个不同赢家，`reproducible_winner=False` |
-| 既有测试 | 1 failed / 32 passed，`PREEXISTING_ENV_FAILURE`（§7.2） |
+| 既有测试 | 1 failed / 32 passed，`PREEXISTING_ENV_FAILURE`（§7.2）；第四次修复后原失败节点已在卡 4 实跑通过，本提交待调度器重跑（§7.6） |
 | 退出语义 | 打印 `VERIFY_PARTIAL` 并 **返回 2**（不是 0） |
 
 **这些数字是测量提交 `f1c4fae` 上的结果；SHA 绑定修复（§7.4）之后，正式验收由调度器在新提交上重跑。**
 
 `--benchmark --original skip` 的一次运行（raw `ac577126…`，12 行）：`BENCHMARK_OK`。该 raw 的 META 写的是 `sha/head=825342b`、`py_sha256=097e3ec4…`，而当时实际执行的脚本是 `6e55a380…`、实际 HEAD 是 `f1c4fae`：**这一行的 SHA 与脚本哈希都不可作为溯源**，原因是修复前的 `cmd_benchmark` 把 `START_SHA` 直接当成 META 的 `sha`，并把「脚本哈希」在进程内算成另一份副本。修复后 META 写 `measured_sha`（冻结 HEAD）并另立 `baseline_sha`，且 `py_sha256` 每次由 `_sha256(Path(__file__))` 现算；`--selftest` 覆盖了该行为。候选两遍的中位数见 §4 的表，`fastest_valid=default`、`above_noise=False`。
 
-### 7.2 既有测试：1 failed / 32 passed，且**不是本轮引入**
+### 7.2 既有测试：原先 1 failed / 32 passed 的缺对照树缺陷（本修订由 driver 回退修复）
 
-`pytest tests/flag_attn/test_chunk_gla.py tests/flag_attn/test_gla_dtype_dispatch.py -q` 的结果是 **1 failed, 32 passed**（527.44 s）。失败的是 `test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back`，原因与被测 GLA 代码无关：
+在 `f1c4fae` 上，`pytest tests/flag_attn/test_chunk_gla.py tests/flag_attn/test_gla_dtype_dispatch.py -q` 的结果是 **1 failed, 32 passed**（527.44 s）。失败的是 `test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back`，原因与被测 GLA 代码无关：
 
 ```
 agent-results/scripts/gla008_drive.py:32   BASE = ROOT / ".baseline-2ed"
@@ -311,13 +313,9 @@ agent-results/scripts/gla008_drive.py:527  os.unlink(ref)
 FileNotFoundError: '/tmp/gla008_default_fp16_32x64.pt'
 ```
 
-该测试通过子进程调用 `gla008_drive.py --mode guards`，后者需要一个**未纳入版本控制、本 workspace 也不存在**的对照树 `.baseline-2ed`（`git ls-files | grep .baseline-2ed` 为 0 条，`ls -a` 也没有该目录）。基线树缺失后 `run_case` 不产出参考文件，`os.unlink` 直接抛错，**在任何 GLA 断言之前**就退出了。
+该测试通过子进程调用 `gla008_drive.py --mode guards`，后者需要一个**未纳入版本控制、本 workspace 也不存在**的对照树 `.baseline-2ed`（`git ls-files | grep .baseline-2ed` 为 0 条，`ls -a` 也没有该目录）。基线树缺失后 `run_case` 不产出参考文件，`os.unlink` 直接抛错，**在任何 GLA 断言之前**就退出。该失败在 `825342b` 的纯净 worktree（`git worktree add --detach /tmp/pgla7-clean 825342b`）上 33.26 s 内以完全相同的 `FileNotFoundError` 复现，因此当时判定为**既有的环境缺陷**，不是本轮改动引起的回归。
 
-本轮在 `825342b` 的**纯净 worktree**（`git worktree add --detach /tmp/pgla7-clean 825342b`，工作区干净、本轮文件一个都没有）上单跑同一个节点：**33.26 s 内以完全相同的 `FileNotFoundError` 复现**。因此这是**既有的环境缺陷**（缺一个未跟踪的对照树），不是本轮改动引起的回归；但**测试矩阵确实没有通过**，所以：
-
-- `--verify` 在这种情况下打印 `VERIFY_PARTIAL` 并返回 **2**（不是 0），不会假装通过；
-- 本报告的验收表把"既有测试"标为**未达成**，而不是"通过"；
-- 该缺陷属于上一轮（0008/0009）脚本的目录约定，本轮按"不修改其他任务产物"的约束**未修**，只记录复现命令与证据。
+本修订按批准范围修掉了这个环境依赖（§7.6 第 4 条）：`.baseline-2ed` 存在时必须是固定的 `2ed35d3`，缺失时 driver 自己把该提交 checkout 到临时目录。修复后**该节点在卡 4 上实跑通过**：`missing-guard.stdout`（sha256 `542a9df6…`）为 `1 passed in 243.89s`。完整 33 节点矩阵**开发阶段没有重跑**，由调度器在本次提交上执行 `original_matrix`；在那份 stdout 出现之前，本报告不把"既有测试通过"写成已达成，只写"原失败节点已修复并实跑通过、全矩阵待正式确认"。
 
 ### 7.3 自测（pre-check，不作为正式判定）
 
@@ -421,10 +419,45 @@ STDERR: FAIL: grad-r2 measured [accumulate_dense, accumulate_sum, fresh_dense, f
 
 `--selftest` 在设备机上以 CPU 模式跑（不申请 GCU）**28/28 通过**，含 `cmd_verify` 端到端与"子进程回报基线即失败"的负例。设备侧正式检查留给调度器在本次提交上执行；本轮没有再跑 3 轮 × 5 样本的 `--verify`。
 
+### 7.6 第三次正式验收失败：首个候选顺手写出 reference（只修证据链，不重测）
+
+第三次正式 `--verify`（`20261202T184158Z-21b688be`，提交 `7d716d0e`）在卡 4 上完成了全部设备阶段后才失败。stdout（sha256 `77bd4c84…`）的关键行是：
+
+```
+[verify] noop-r2: 30 device-event samples in one process, arms interleaved and reversed, skipped=[136] (per call [17.0])
+[verify] official closure 577.3405 ms vs all-136-launches-skipped 546.0217 ms -> ceiling +5.425% (per-round [5.351, 5.268, 5.585]); claimed band +2.32..+5.72%, entry noise 5.6-8.9%
+[verify] decision: WITHDRAW the 2.32-5.72% bound (positive=True, above_noise=False)
+[verify] grad attr: accumulate 580.777 ms / fresh 197.428 ms = x2.9417 (dense grad_o x3.0263); falsified=False
+STDERR: FAIL: candidate default has no numeric comparison for ['dq', 'dk', 'dv', 'dg'] (got [])
+```
+
+**根因**：旧 `_screen_once()` 每一遍把参考路径定为 `/tmp/pgla7-{tag}-ref.pt` 并先 `unlink`；而 side 的 `screen_rows()` 在文件不存在时会**自己写参考**并置 `wrote_reference`。于是两遍里第一个被测候选（`default`）顺手写了参考、自己拿到空 `compare={}`；父进程"四项缺一即失败"的门如实拒绝。上一修订加这条门正是为了不让空比较静默通过——门本身工作正常，坏的是参考的生命周期。
+
+修复采用云端已验证的 `complete-recovery.patch`（sha256 `b34c8687877001bb02b725309101120bb908fb090372ce80221eb029062625f0`），`git apply --check` rc=0 后原样应用；应用后三个文件与已验证的 `replay-tree` 逐字节相同（`diff` 为空）：
+
+1. 参考改由**独立进程** `--write-reference` 在临时目录里生成，随行密封 `sha256 / input_seed=20261202 / gradients=[dq,dk,dv,dg]`，父进程核对文件哈希后才使用；
+2. 每个候选只读该参考，必须回报同一 `input_seed`，且**不得**回报 `wrote_reference`；
+3. 任何 side 子进程 `rc != 0` 立即打印完整 stdout/stderr 并失败，不再从残行里挑一个"能用"的；
+4. `gla008_drive.py` 的对照树解析：`.baseline-2ed` 存在时必须是固定的 `2ed35d39831b37c1f6b27627567842bc42b1545f`，缺失时用 `git clone --shared --no-checkout` + `checkout --detach` 把该提交落到临时目录（每进程只解析一次，`atexit` 清理），不再依赖未跟踪目录。
+
+**真实设备单节点证据（卡 4，`0000:63:00.0`，825342b；本修订未重跑矩阵）**：
+
+| 证据 | 文件（`/home/gcuagent/profile-evidence/gla-825342ba/gla-0007-recovery/`） | sha256 | 结果 |
+|---|---|---|---|
+| 独立参考采样 | `reference.stdout` | `c0b2b677…` | `REFERENCE`：sha 825342b、seed 20261202、四梯度、文件 `98d459fc…` |
+| 独立 default 复核 | `default-compare.stdout` | `648701d4…` | 15 个事件样本，中位 541.5851 ms，17 launches，四项 `rel_rms=0.0`、`finite=true` |
+| 原失败 guard 节点 | `missing-guard.stdout` | `542a9df6…` | `1 passed in 243.89s` |
+| 历史正式矩阵回执 | `original_matrix.stdout`（commit 825342b，`20261202T134009Z-11255a69`） | `25dc7f33…` | 33 passed，rc=0 |
+| 历史正式 216 行 A/B 回执 | `original_full_call_ab.stdout`（commit 825342b，`20261202T143621Z-4da31b65`） | `2ffdf36c…` | `GLA008_AB_OK 216`，rc=0 |
+
+**CPU 离线复核（不占设备）**：`offline-all.py` 用上述真实捕获输出回放 `--verify` 与 `--benchmark` 两条入口，两者 rc=0；注入 `rc=23` 的真实汇总被拒绝；失败进程保留完整流（30001/5001 字节）；`--selftest` 28/28。应用补丁后在同一目录重跑，stdout `applied-replay.stdout`（sha256 `d381175c…`）rc=0，重生成的 `offline-report.json`（sha256 `9d97a936…`）与提交的检查器一致；四臂回放 10/10（真实 15 行 raw 通过，去掉任一臂或退回两臂均失败）。
+
+**边界**：这一修订只改检查器/驱动，没有新的计时样本；§3–§6 的数字仍来自 `825342b`/`f1c4fae` 的原始 run，未重测也未覆盖。四个正式验收由调度器在本次提交上独立执行；在那之前不宣称本提交上的 33 节点矩阵或 216 行 A/B 结果。
+
 
 ## 8. 未达成 / 未验证（诚实清单）
 
-1. **既有测试矩阵没有通过**：1 failed / 32 passed，失败节点在 `825342b` 纯净 worktree 上 33 s 内同样复现，属既有环境缺陷（缺未跟踪的 `.baseline-2ed` 对照树），本轮未修（§7.2）。
+1. **完整既有测试矩阵尚未在本提交上重跑**：`f1c4fae` 上曾是 1 failed / 32 passed，根因是未跟踪的 `.baseline-2ed` 缺失；本修订让 driver 在该目录缺失时回退到固定 `2ed35d3`，原先失败的 guard 节点已在卡 4 实跑通过（`1 passed in 243.89s`）。但 33 节点的完整矩阵要由调度器在本次提交上执行，开发阶段没有重跑，故不写成"已通过"。
 2. **没有一个正的、可分辨的内核侧上限**。这是本轮的主要结论，不是遗漏。
 3. **"上限为负"本身也不可断言**。−2.09% / +0.88% / +8.82% 与 0006 的 −7.74% 只说明该差值 ≤ 噪声；不能反过来说"内核侧优化会让入口变慢"。
 4. **公开入口的 `fwd_only` 列（16.2 ms）没有做同口径的候选对比**。本轮只对 `fwd+bwd` 做了四候选 A/B。
@@ -448,9 +481,9 @@ STDERR: FAIL: grad-r2 measured [accumulate_dense, accumulate_sum, fresh_dense, f
 
 ## 10. 提交与复现
 
-本轮只提交：`agent-results/PROFILEGLA-0007.md`、`agent-results/profilegla-0007_check.py`、`agent-results/profilegla-0007_side.py`、`agent-results/raw/profilegla-0007-{noop,grad}-r2.jsonl`、`agent-results/raw/profilegla-0007-{screen,paired}.jsonl`、`agent-results/raw/profilegla-0007-verify.json`、`agent-results/raw/profilegla-0007-sha-replay.txt`、`agent-results/raw/gla007_op_probe.json`、`agent-results/scripts/gla007_{op_probe,noop_counter_probe}.py`。未推送、未开 PR、未合并，未改动其它任务 workspace、调度器或生产配置。
+本轮只提交：`agent-results/PROFILEGLA-0007.md`、`agent-results/profilegla-0007_check.py`、`agent-results/profilegla-0007_side.py`、`agent-results/raw/profilegla-0007-{noop,grad}-r2.jsonl`、`agent-results/raw/profilegla-0007-{screen,paired}.jsonl`、`agent-results/raw/profilegla-0007-verify.json`、`agent-results/raw/profilegla-0007-sha-replay.txt`、`agent-results/raw/gla007_op_probe.json`、`agent-results/scripts/gla007_{op_probe,noop_counter_probe}.py`、`agent-results/scripts/gla008_drive.py`、`agent-results/raw/profilegla-0007-recovery.json`。未推送、未开 PR、未合并，未改动其它任务 workspace、调度器或生产配置。
 
-本轮两次修复轮的提交都只改 `agent-results/profilegla-0007_check.py` 与本报告（第二次为 §7.5 的四臂集合断言及其自测夹具）；`profilegla-0007_side.py` 未改（其 `tree_identity` 的祖先判定本来就是正确的），raw 未重测也未被覆盖（§7.4 已注明它们的来源 SHA）。
+本修订（第四次提交）只改 `agent-results/profilegla-0007_check.py`、`agent-results/profilegla-0007_side.py`、`agent-results/scripts/gla008_drive.py`，并更新本报告、新增 `agent-results/raw/profilegla-0007-recovery.json`（补丁与真实证据的哈希清单）。改动逐字来自云端已验证的 `complete-recovery.patch`（sha256 `b34c8687…`）；`src/`、`tests/`、`benchmark/` 未动，未推送、未开 PR、未合并，未改其它任务 workspace、调度器或生产配置。§3–§6 的计时数字仍来自 `825342b`/`f1c4fae` 的原始 run，本修订没有新增计时样本。
 
 ```bash
 # 设备与 SHA

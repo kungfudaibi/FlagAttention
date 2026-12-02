@@ -657,7 +657,7 @@ def _rel_rms(a, b):
     return float(d / r) if float(r) > 0 else float("inf")
 
 
-def screen_rows(tree, info, ident, arm, ref_path):
+def screen_rows(tree, info, ident, arm, ref_path, *, reference_only=False):
     """One candidate dispatch on the main measured shape.
 
     Returns the official closure's 3x5 event samples, the per-kernel census and
@@ -681,6 +681,20 @@ def screen_rows(tree, info, ident, arm, ref_path):
         if isinstance(o, tuple):
             o = o[0]
         o.sum().backward()
+
+    if reference_only:
+        full()
+        torch.gcu.synchronize()
+        refs = {name: p.grad.detach().cpu()
+                for name, p in zip(("dq", "dk", "dv", "dg"), params)}
+        if not all(torch.isfinite(g).all().item() for g in refs.values()):
+            raise SystemExit("SIDE_FAIL: reference contains nonfinite gradients")
+        with open(ref_path, "xb") as output:
+            torch.save(refs, output)
+        row = {"kind": "REFERENCE", "sha": ident["sha"], "input_seed": SCREEN_SEED,
+               "gradients": sorted(refs), "reference_sha256": _sha256_file(ref_path)}
+        print("PGLA7 " + json.dumps(row), flush=True)
+        return row
 
     inner = JITFunction.run
     counts, names, live = {}, {}, {"on": False}
@@ -769,6 +783,7 @@ def main():
     ap.add_argument("--fused", type=int, choices=(0, 1), default=0)
     ap.add_argument("--screen", default=None)
     ap.add_argument("--ref", default=None)
+    ap.add_argument("--write-reference", action="store_true")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -812,6 +827,11 @@ def main():
     if args.aug:
         aug_rows(tree, info, ident, args.fused)
         print("PGLA7_AUG_OK", flush=True)
+        return 0
+    if args.write_reference:
+        if not args.ref or args.screen:
+            ap.error("--write-reference requires --ref and the default dispatch")
+        screen_rows(tree, info, ident, "default", args.ref, reference_only=True)
         return 0
     if args.screen:
         screen_rows(tree, info, ident, args.screen, args.ref)
