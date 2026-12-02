@@ -23,8 +23,9 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
                     BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr, BLOCK_N: tl.constexpr,
                     STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
+                    DYNAMIC_ALIGNED: tl.constexpr = False,
                     ):
-    lo, hi = 0, ALIGNED_KV_LEN if ALIGNED_KV_LEN else kv_len
+    lo, hi = 0, kv_len if DYNAMIC_ALIGNED or not ALIGNED_KV_LEN else ALIGNED_KV_LEN
     if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024:
         group: tl.constexpr = (
             16 if ALIGNED_KV_LEN % (16 * BLOCK_N) == 0 else
@@ -145,6 +146,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
               RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, IS_Q_TAIL: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
+              DYNAMIC_ALIGNED: tl.constexpr = False,
               ):
     start_m = tl.program_id(0)
 
@@ -193,7 +195,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix, MASKED_PV, ADDITIVE_PV
+                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix, MASKED_PV, ADDITIVE_PV, DYNAMIC_ALIGNED
                                     )
     if RAGGED_KV_LEN and RAGGED_KV_LEN - prefix == 1:
         # One real key contributes one score and one weighted value per query.
@@ -421,6 +423,11 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         tail_block = max(16, triton.next_power_of_2(qo_len % 256))
         launches = [((qo_len // 256, h_qo, b), 256, False), ((1, h_qo, b), tail_block, True)]
 
+    dynamic_aligned = pv_fp32 and kv_len % 1024 == 0
+    aligned_kv_len = kv_len if pv_fp32 and kv_len % 128 == 0 else 0
+    if dynamic_aligned:
+        # Specialize the group size and use the runtime length for the loop bound.
+        aligned_kv_len = 2048 if kv_len % 2048 == 0 else 1024
     for grid, block_m, is_q_tail in launches:
         _attn_fwd[grid](
             q, k, v, q_scale, k_scale, o, attn_mask, lse,
@@ -433,7 +440,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-            ALIGNED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 == 0 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 else 0,
             num_warps=4 if head_dim == 64 else 8,
             num_stages=num_stages,
