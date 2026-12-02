@@ -17,7 +17,10 @@ from flag_attn.minimax_sparse_attention.index_topk import _index_block_score_ker
 
 # The standalone prefill scorer uses the portable Triton implementation;
 # Enflame specializes fused score/TopK and decode scoring below.
-from flag_attn.runtime.backend._enflame.utils import SPARSE_BLOCK_SIZE, round_up
+from flag_attn.runtime.backend._enflame.utils import C200_PAIRED_PREFILL_SHAPES, SPARSE_BLOCK_SIZE, has_c200_topology, round_up
+
+
+C200_FULL_PAGE_TOPK_SHAPES = C200_PAIRED_PREFILL_SHAPES | {(512, 32), (1024, 32), (4096, 32)}
 
 
 # Preserve the portable score algorithm; specialize its launch on S60.
@@ -60,8 +63,27 @@ def minimax_m3_index_score(
             dtype=torch.float32,
             device=idx_q.device,
         )
-    BLOCK_SIZE_Q = 64
-    grid_score = (triton.cdiv(max_query_len, BLOCK_SIZE_Q), batch * num_idx_heads)
+    block_size_q, pages_per_program = 64, 0
+    if page_major and batch == num_idx_heads == 1 and total_q == max_query_len and head_dim == 128:
+        if (total_q, max_block) == (1024, 128):
+            pages_per_program = 32
+            if os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+                block_size_q = 128
+        elif os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+            block_size_q, pages_per_program = {
+                (128, 32): (64, 4),
+                (512, 32): (64, 16),
+                (1024, 512): (64, 32),
+                (4096, 128): (256, 32),
+                (8192, 128): (512, 16),
+            }.get((total_q, max_block), (64, 0))
+    if pages_per_program and not (
+        idx_q.dtype == index_kv_cache.dtype == torch.bfloat16 and has_c200_topology(idx_q.device)
+    ):
+        block_size_q, pages_per_program = 64, 0
+    grid_score = (triton.cdiv(max_query_len, block_size_q), batch * num_idx_heads)
+    if pages_per_program:
+        grid_score += (triton.cdiv(max_block, pages_per_program),)
     _index_block_score_kernel[grid_score](
         idx_q,
         index_kv_cache,
@@ -82,8 +104,9 @@ def minimax_m3_index_score(
         score.stride(1),
         score.stride(2),
         block_table.stride(0),
-        BLOCK_SIZE_Q=BLOCK_SIZE_Q,
+        BLOCK_SIZE_Q=block_size_q,
         BLOCK_SIZE_K=SPARSE_BLOCK_SIZE,
+        PAGES_PER_PROGRAM=pages_per_program,
         num_warps=1,
     )
     return score
@@ -813,6 +836,34 @@ def _prefill_topk_streaming_enflame(
 
 
 @triton.jit
+def _prefill_topk_page_keys(values, available, block_ids, real_selected, q_valid):
+    # Seven low bits break score ties in favor of the lower logical page.
+    # Key zero is padding. Reserve the three highest score codes for +inf
+    # and the two exact priority scores assigned by the caller.
+    max_code: tl.constexpr = (1 << 25) - 1
+    window: tl.constexpr = max_code - 3
+    positive_inf = values == float("inf")
+    init_value = values == 1.0e30
+    local_value = values == 1.0e29
+    ordinary = available & ~(positive_inf | init_value | local_value)
+    # Canonicalize signed zero before mapping IEEE bits to unsigned order.
+    bits = tl.where(values == 0.0, 0.0, values).to(tl.uint32, bitcast=True)
+    ordered = tl.where((bits >> 31) != 0, ~bits, bits ^ 0x80000000).to(tl.uint32)
+    high = tl.max(tl.where(ordinary, ordered, 0).to(tl.uint32), axis=1)
+    low = tl.maximum(high, window - 1).to(tl.uint32) - (window - 1)
+    pool = available & (~ordinary | (ordered >= low[:, None]))
+    # Discard lower ordinary scores only when enough higher pages remain.
+    # Other finite scores at or above local priority require full comparison.
+    local_limit = tl.full((), 1.0e29, tl.float32).to(tl.uint32, bitcast=True) ^ 0x80000000
+    enough = tl.sum(pool.to(tl.int32), axis=1) >= real_selected
+    fits = tl.min((~q_valid | (enough & (high < local_limit))).to(tl.int32), axis=0) != 0
+    code = tl.where(init_value, max_code - 1, tl.where(local_value, max_code - 2, ordered - low[:, None] + 1))
+    code = tl.where(positive_inf, max_code, code).to(tl.uint32)
+    keys = (code << 7) | (127 - block_ids[None, :]).to(tl.uint32)
+    return fits, tl.where(pool, keys, 0).to(tl.uint32)
+
+
+@triton.jit
 def _prefill_topk_rows_enflame(
     score_ptr,
     output_ptr,
@@ -831,6 +882,8 @@ def _prefill_topk_rows_enflame(
     BLOCK_SIZE_N: tl.constexpr,
     SPARSE_BLOCK: tl.constexpr,
     BLOCK_SIZE_Q: tl.constexpr,
+    LOAD_FULL_PAGES: tl.constexpr = False,
+    BLOCK_STORE: tl.constexpr = False,
 ):
     """Keep a bounded multi-row score tile live across TopK reductions."""
     request_id = tl.program_id(1)
@@ -845,28 +898,58 @@ def _prefill_topk_rows_enflame(
     real_selected = tl.minimum(valid_blocks, TOPK)
     block_ids = tl.arange(0, BLOCK_SIZE_N)
     available = q_valid[:, None] & (block_ids[None, :] < valid_blocks[:, None])
-    values = tl.load(
-        score_ptr + head_id * stride_sh + (q_start + query_ids[:, None]) * stride_sn + block_ids[None, :] * stride_sk,
-        mask=available,
-        other=float("-inf"),
-    )
-    values = tl.where(values == values, values, float("-inf"))
+    if LOAD_FULL_PAGES:
+        # A zero start aligns the query and page tiles with the physical
+        # score extent. Offset requests retain the masked addressing path.
+        if q_start == 0:
+            values = tl.load(score_ptr + query_ids[:, None] * stride_sn + block_ids[None, :] * stride_sk)
+        else:
+            ptrs = score_ptr + (q_start + query_ids[:, None]) * stride_sn + block_ids[None, :] * stride_sk
+            values = tl.load(ptrs, mask=available, other=float("-inf"))
+        values = tl.where(available & (values == values), values, float("-inf"))
+    else:
+        values = tl.load(
+            score_ptr + head_id * stride_sh + (q_start + query_ids[:, None]) * stride_sn + block_ids[None, :] * stride_sk,
+            mask=available,
+            other=float("-inf"),
+        )
+        values = tl.where(values == values, values, float("-inf"))
     local_start = tl.maximum(valid_blocks - local_blocks, 0)
     is_local = available & (block_ids[None, :] >= local_start[:, None])
     values = tl.where(is_local, 1.0e29, values)
     is_init = available & (block_ids[None, :] < init_blocks) & (values < 1.0e29)
     values = tl.where(is_init, 1.0e30, values)
+    if BLOCK_STORE:
+        slots = tl.arange(0, TOPK)
+        output = tl.full((BLOCK_SIZE_Q, TOPK), -1, tl.int32)
+        tl.static_assert(BLOCK_SIZE_N == 128 and TOPK == 16)
+        fits, keys = _prefill_topk_page_keys(values, available, block_ids, real_selected, q_valid)
+        if fits:
+            for slot in tl.static_range(0, TOPK):
+                best = tl.max(keys, axis=1)
+                selected = 127 - (best & 127).to(tl.int32)
+                output = tl.where(slots[None, :] == slot, selected[:, None], output)
+                keys = tl.where(keys == best[:, None], 0, keys).to(tl.uint32)
+            dest = output_ptr + head_id * stride_oh + (q_start + query_ids[:, None]) * stride_on + slots[None, :] * stride_ok
+            tl.store(dest, tl.where(slots[None, :] < real_selected[:, None], output, -1), mask=q_valid[:, None])
+            return
     for slot in tl.static_range(0, TOPK):
         maximum = tl.max(values, axis=1)
         matching = available & (values == maximum[:, None])
         selected = -tl.max(tl.where(matching, -block_ids[None, :], -BLOCK_SIZE_N), axis=1)
-        tl.store(
-            output_ptr + head_id * stride_oh + (q_start + query_ids) * stride_on + slot * stride_ok,
-            tl.where(slot < real_selected, selected, -1),
-            mask=q_valid,
-        )
+        if BLOCK_STORE:
+            output = tl.where(slots[None, :] == slot, selected[:, None], output)
+        else:
+            tl.store(
+                output_ptr + head_id * stride_oh + (q_start + query_ids) * stride_on + slot * stride_ok,
+                tl.where(slot < real_selected, selected, -1),
+                mask=q_valid,
+            )
         available = available & (block_ids[None, :] != selected[:, None])
         values = tl.where(available, values, float("-inf"))
+    if BLOCK_STORE:
+        dest = output_ptr + head_id * stride_oh + (q_start + query_ids[:, None]) * stride_on + slots[None, :] * stride_ok
+        tl.store(dest, tl.where(slots[None, :] < real_selected[:, None], output, -1), mask=q_valid[:, None])
 
 
 @torch.no_grad()
@@ -923,9 +1006,21 @@ def minimax_m3_index_topk(
         return topk_idx
 
     if _select_prefill_topk_path(score, topk, max_query_len) == "streaming" and batch <= 255 and num_heads <= 255:
-        # Bound the live FP32 score tile to 4096 elements. Wider rows retain
-        # streaming selection rather than expanding local work without limit.
+        # Default to at most 4096 live scores per tile before applying C200-specific sizes.
         row_tile = 8 if max_blocks <= 512 and topk <= 32 else 1
+        load_full_pages = (
+            os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+            and batch == num_heads == 1
+            and total_q == max_query_len
+            and (max_query_len, max_blocks) in C200_FULL_PAGE_TOPK_SHAPES and topk == 16
+            and score.stride(1) == 1 and has_c200_topology(score.device)
+        )
+        if load_full_pages:
+            row_tile = {32: 64, 128: 16}.get(max_blocks, row_tile)
+            if max_blocks == 128 and max_query_len == 1024 and out is None:
+                row_tile = 64
+            if max_blocks == 128 and max_query_len in (4096, 8192) and out is None:
+                row_tile = 128
         kernel = _prefill_topk_rows_enflame if row_tile > 1 else _prefill_topk_streaming_enflame
         kernel[(triton.cdiv(max_query_len, row_tile), batch, num_heads)](
             score,
@@ -944,7 +1039,16 @@ def minimax_m3_index_topk(
             TOPK=topk,
             BLOCK_SIZE_N=triton.next_power_of_2(max_blocks) if row_tile > 1 else 64,
             SPARSE_BLOCK=SPARSE_BLOCK_SIZE,
-            **({"BLOCK_SIZE_Q": row_tile} if row_tile > 1 else {}),
+            **(
+                {
+                    "BLOCK_SIZE_Q": row_tile,
+                    "LOAD_FULL_PAGES": load_full_pages,
+                    # Caller-provided output may have arbitrary strides and alignment.
+                    "BLOCK_STORE": load_full_pages and max_blocks == 128 and out is None,
+                }
+                if row_tile > 1
+                else {}
+            ),
             num_warps=1,
             num_stages=1,
         )

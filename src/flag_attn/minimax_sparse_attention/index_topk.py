@@ -128,6 +128,7 @@ def _index_block_score_kernel(
     stride_bt_b,
     BLOCK_SIZE_Q: tl.constexpr,
     BLOCK_SIZE_K: tl.constexpr,  # == SPARSE_BLOCK_SIZE (128)
+    PAGES_PER_PROGRAM: tl.constexpr = 0,
 ):
     pid_q = tl.program_id(0)
     pid_bh = tl.program_id(1)
@@ -159,7 +160,11 @@ def _index_block_score_kernel(
     bt_row = block_table_ptr + pid_b * stride_bt_b
     # Causal window: only blocks up to the last query token's position.
     hi = min(seq_len, prefix_len + (pid_q + 1) * BLOCK_SIZE_Q)
-    for i in tl.range(0, hi, BLOCK_SIZE_K):
+    start = 0
+    if PAGES_PER_PROGRAM:
+        start = tl.program_id(2) * PAGES_PER_PROGRAM * BLOCK_SIZE_K
+        hi = tl.minimum(hi, start + PAGES_PER_PROGRAM * BLOCK_SIZE_K)
+    for i in tl.range(start, hi, BLOCK_SIZE_K):
         blk = i // BLOCK_SIZE_K
         page = tl.load(bt_row + blk).to(tl.int64)
         pos = i + off_k

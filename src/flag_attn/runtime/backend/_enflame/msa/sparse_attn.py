@@ -17,7 +17,7 @@ from flag_attn.minimax_sparse_attention.sparse_attn import (
     _KV_SCALE_NONE,
     _kv_scale_args,
 )
-from flag_attn.runtime.backend._enflame.utils import SPARSE_BLOCK_SIZE
+from flag_attn.runtime.backend._enflame.utils import C200_PAIRED_PREFILL_SHAPES, SPARSE_BLOCK_SIZE, has_c200_topology
 
 
 _PREFILL_HALF_KV_MAX_BLOCK_SIZE_QH = 8
@@ -60,6 +60,9 @@ def _gqa_sparse_common_prefix(
     GQ: tl.constexpr,
     BH: tl.constexpr,
     BD: tl.constexpr,
+    CHECK_FOUR_SLOTS: tl.constexpr = False,
+    page_words=0,
+    WRITE_PAGE_WORDS: tl.constexpr = False,
 ):
     group = tl.program_id(0)
     head = tl.program_id(1)
@@ -84,14 +87,49 @@ def _gqa_sparse_common_prefix(
     acc = tl.zeros((GQ * BH, BD), tl.float32)
     active = True
     count = 0
-    for slot in range(min(4, K)):
-        first = tl.load(ids + head * IH + (begin + local) * IQ + slot * IK)
-        values = tl.load(ids + head * IH + (begin + local + oq) * IQ + slot * IK, mask=qvalid, other=-1)
-        exists = slot < tl.minimum(K, (prefix_len + local + 128) // 128)
-        shared = tl.sum(tl.where(qvalid, (values == first).to(tl.int32), 1), axis=0) == GQ
-        active = active & exists & (first >= 0) & shared
+    limit = min(4, K)
+    if CHECK_FOUR_SLOTS:
+        if WRITE_PAGE_WORDS:
+            slots = tl.arange(0, 16)
+        else:
+            slots = tl.arange(0, 4)
+        ids_base = ids + head * IH + (begin + local) * IQ
+        firsts = tl.load(ids_base + slots * IK)
+        id_ptrs = ids_base + oq[:, None] * IQ + slots[None, :] * IK
+        if WRITE_PAGE_WORDS:
+            full_tile = local + GQ <= length
+            if full_tile:
+                values = tl.load(id_ptrs)
+            else:
+                values = tl.load(id_ptrs, mask=qvalid[:, None], other=-1)
+            valid_slots = slots[None, :] < tl.minimum(K, (prefix_len + local + oq[:, None] + 128) // 128)
+            logical = tl.where(qvalid[:, None] & valid_slots, values, 0)
+            physical = tl.load(table + req * BT + logical)
+            packed = logical | (physical << 9)
+            dst = page_words + (begin + local + oq[:, None]) * K + slots[None, :]
+            if full_tile:
+                tl.store(dst, packed)
+            else:
+                tl.store(dst, packed, mask=qvalid[:, None])
+        else:
+            values = tl.load(id_ptrs, mask=qvalid[:, None], other=-1)
+        differs = tl.sum((qvalid[:, None] & (values != firsts[None, :])).to(tl.int32), axis=0)
+        exists = slots < tl.minimum(K, (prefix_len + local + 128) // 128)
+        # Stop at the first missing or non-shared slot to preserve page order.
+        limit = tl.min(tl.where((differs == 0) & exists & (firsts >= 0), 4, slots), axis=0)
+        count = limit
+    for slot in range(limit):
+        if CHECK_FOUR_SLOTS:
+            first = tl.sum(tl.where(slots == slot, firsts, 0), axis=0)
+        else:
+            first = tl.load(ids + head * IH + (begin + local) * IQ + slot * IK)
+            values = tl.load(ids + head * IH + (begin + local + oq) * IQ + slot * IK, mask=qvalid, other=-1)
+            exists = slot < tl.minimum(K, (prefix_len + local + 128) // 128)
+            shared = tl.sum(tl.where(qvalid, (values == first).to(tl.int32), 1), axis=0) == GQ
+            active = active & exists & (first >= 0) & shared
         if active:
-            count += 1
+            if not CHECK_FOUR_SLOTS:
+                count += 1
             page = tl.load(table + req * BT + first)
             base = kv + page * KB + head * KH
             kp = tl.make_block_ptr(base, (128, D), (KN, KD), (0, 0), (128, BD), (1, 0))
@@ -104,10 +142,25 @@ def _gqa_sparse_common_prefix(
                 & (positions[None, :] <= prefix_len + local + rows[:, None] // BH)
             )
             scores = tl.dot(qt, tl.trans(kt)) * (SCALE * 1.4426950409)
-            scores = tl.where(valid, scores, float("-inf"))
-            updated = tl.maximum(m, tl.max(scores, axis=1))
-            safe = tl.where(updated > float("-inf"), updated, 0.0)
-            p = tl.where(valid, tl.exp2(scores - safe[:, None]), 0.0)
+            full_page = False
+            if CHECK_FOUR_SLOTS and BH == H:
+                # A full query group can use every token up to its earliest causal limit.
+                last_visible = tl.minimum(seq_len - 1, prefix_len + local)
+                full_page = (local + GQ <= length) & (first * 128 + 127 <= last_visible)
+                # All heads are active. Compare each token against its row's limit within the page.
+                valid = (local + rows[:, None] // BH < length) & (
+                    on[None, :] <= (tl.minimum(seq_len - 1, prefix_len + local + rows // BH) - first * 128)[:, None]
+                )
+            if full_page:
+                updated = tl.maximum(m, tl.max(scores, axis=1))
+                safe = tl.where(updated > float("-inf"), updated, 0.0)
+                # Preserve the masked path's BF16 output rounding on C200.
+                p = tl.exp2(-tl.fma(scores, -1.0, safe[:, None]))
+            else:
+                scores = tl.where(valid, scores, float("-inf"))
+                updated = tl.maximum(m, tl.max(scores, axis=1))
+                safe = tl.where(updated > float("-inf"), updated, 0.0)
+                p = tl.where(valid, tl.exp2(scores - safe[:, None]), 0.0)
             alpha = tl.where(m > float("-inf"), tl.exp2(m - safe), 0.0)
             l = l * alpha + tl.sum(p, axis=1)
             acc = acc * alpha[:, None]
@@ -185,9 +238,15 @@ def _gqa_sparse_fwd_direct(
     USE_PACKED_K: tl.constexpr = False,
     EARLY_V_DMA: tl.constexpr = False,
     PRELOAD_PAGE_META: tl.constexpr = False,
+    BALANCE_TAIL: tl.constexpr = False,
 ):
     sm_scale_log2e = sm_scale * 1.4426950409
     pid_q = tl.program_id(0)
+    if BALANCE_TAIL:
+        # Move the final eight even work items to spare odd launch IDs.
+        if (pid_q >= 496) & ((pid_q & 1) == 0):
+            return
+        pid_q = tl.where(pid_q >= 512, pid_q - 17, pid_q)
     pid_kh = tl.program_id(1)
     pid_b = tl.program_id(2)
     q_start = tl.load(cu_seqlens_q + pid_b)
@@ -423,6 +482,11 @@ def _gqa_sparse_fwd_direct(
 
 
 @triton.jit
+def _page_mask_or(a, b):
+    return a | b
+
+
+@triton.jit
 def _gqa_sparse_fwd_grouped8(
     q_ptr,
     kv_cache_ptr,
@@ -457,8 +521,10 @@ def _gqa_sparse_fwd_grouped8(
     MAX_TOPK: tl.constexpr,
     BLOCK_TOPK: tl.constexpr,
     DECODE_MODE: tl.constexpr,
+    PAGE_MASK32: tl.constexpr = False,
 ):
     """Process a small query group using the union of its selected pages."""
+    TOKEN_AXIS: tl.constexpr = 0 if PAGE_MASK32 and GROUP_SIZE_Q == 8 else 1
     BLOCK_SIZE_M: tl.constexpr = GROUP_SIZE_Q * BLOCK_SIZE_H
     NUM_CANDIDATES: tl.constexpr = GROUP_SIZE_Q * BLOCK_TOPK
 
@@ -531,40 +597,49 @@ def _gqa_sparse_fwd_grouped8(
         other=-1,
     ).to(tl.int32)
 
-    candidates = tl.reshape(
-        topk_values,
-        NUM_CANDIDATES,
-    )
-    candidate_offsets = tl.arange(
-        0,
-        NUM_CANDIDATES,
-    )
+    if PAGE_MASK32:
+        bits = (1 << (topk_values & 31)).to(tl.uint32)
+        selected = tl.reduce(tl.where(topk_values >= 0, bits, 0), 1, _page_mask_or)
+        union = tl.reduce(selected, 0, _page_mask_or)
+        pages = tl.arange(0, 32)
+        used = ((union >> pages.to(tl.uint32)) & 1).to(tl.int32)
+        rank = tl.cumsum(used, 0) - 1
+        unique_count = tl.sum(used, 0)
+    else:
+        candidates = tl.reshape(
+            topk_values,
+            NUM_CANDIDATES,
+        )
+        candidate_offsets = tl.arange(
+            0,
+            NUM_CANDIDATES,
+        )
 
-    # Build a compact first-occurrence list for the
-    # bounded candidate slots. The attention loop then runs only
-    # over the actual union of selected pages.
-    candidate_lhs = candidates[:, None]
-    candidate_rhs = candidates[None, :]
+        # Build a compact first-occurrence list for the
+        # bounded candidate slots. The attention loop then runs only
+        # over the actual union of selected pages.
+        candidate_lhs = candidates[:, None]
+        candidate_rhs = candidates[None, :]
 
-    offset_lhs = candidate_offsets[:, None]
-    offset_rhs = candidate_offsets[None, :]
+        offset_lhs = candidate_offsets[:, None]
+        offset_rhs = candidate_offsets[None, :]
 
-    prior_matches = (candidate_lhs == candidate_rhs) & (offset_rhs < offset_lhs)
+        prior_matches = (candidate_lhs == candidate_rhs) & (offset_rhs < offset_lhs)
 
-    prior_count = tl.sum(
-        prior_matches,
-        axis=1,
-    )
+        prior_count = tl.sum(
+            prior_matches,
+            axis=1,
+        )
 
-    unique_mask = (candidates >= 0) & (prior_count == 0)
+        unique_mask = (candidates >= 0) & (prior_count == 0)
 
-    # First-occurrence ranks are an inclusive prefix sum of unique flags.
-    unique_rank = tl.cumsum(unique_mask.to(tl.int32), axis=0) - 1
+        # First-occurrence ranks are an inclusive prefix sum of unique flags.
+        unique_rank = tl.cumsum(unique_mask.to(tl.int32), axis=0) - 1
 
-    unique_count = tl.sum(
-        unique_mask,
-        axis=0,
-    )
+        unique_count = tl.sum(
+            unique_mask,
+            axis=0,
+        )
 
     m_i = tl.full(
         (BLOCK_SIZE_M,),
@@ -589,26 +664,30 @@ def _gqa_sparse_fwd_grouped8(
     sm_scale_log2e = sm_scale * 1.4426950409
 
     for unique_index in range(unique_count):
-        candidate = tl.sum(
-            tl.where(
-                unique_mask & (unique_rank == unique_index),
-                candidates,
-                0,
-            ),
-            axis=0,
-        ).to(tl.int32)
-
-        selected_q = (
-            tl.sum(
+        if PAGE_MASK32:
+            candidate = tl.sum(tl.where((used != 0) & (rank == unique_index), pages, 0), 0)
+            selected_q = ((selected >> candidate.to(tl.uint32)) & 1) != 0
+        else:
+            candidate = tl.sum(
                 tl.where(
-                    (topk_values == candidate) & topk_mask,
-                    1,
+                    unique_mask & (unique_rank == unique_index),
+                    candidates,
                     0,
                 ),
-                axis=1,
+                axis=0,
+            ).to(tl.int32)
+
+            selected_q = (
+                tl.sum(
+                    tl.where(
+                        (topk_values == candidate) & topk_mask,
+                        1,
+                        0,
+                    ),
+                    axis=1,
+                )
+                > 0
             )
-            > 0
-        )
 
         page = tl.load(bt_row + candidate).to(tl.int32)
 
@@ -641,39 +720,65 @@ def _gqa_sparse_fwd_grouped8(
             padding_option="zero",
         )
 
-        qk_dot = tl.dot(
-            q,
-            tl.trans(k),
-        )
+        if TOKEN_AXIS == 0:
+            qk_dot = tl.dot(k, tl.trans(q))
+        else:
+            qk_dot = tl.dot(q, tl.trans(k))
         selected_rows = tl.reshape(
             tl.broadcast_to(selected_q[:, None], (GROUP_SIZE_Q, BLOCK_SIZE_H)),
             (BLOCK_SIZE_M,),
         )
-        qk_mask_flat = (
-            selected_rows[:, None]
-            & row_valid[:, None]
-            & (positions[None, :] <= row_abs[:, None])
-            & (positions[None, :] < seq_len)
-        )
-        qk = tl.where(qk_mask_flat, qk_dot * sm_scale_log2e, float("-inf"))
+        full_page = False
+        if PAGE_MASK32:
+            full_page = page_position + BLOCK_SIZE_K <= tl.minimum(seq_len, prefix_len + group_start + 1)
+        if full_page:
+            # All tokens on the page precede the first query in the group.
+            # Apply the per-query page selection after reducing the logits.
+            active = selected_rows & row_valid
+            logits = qk_dot * sm_scale_log2e
+            if sm_scale_log2e > 0.0 and sm_scale_log2e < float("inf"):
+                page_max = tl.max(qk_dot, axis=TOKEN_AXIS) * sm_scale_log2e
+            else:
+                page_max = tl.max(logits, axis=TOKEN_AXIS)
+            next_max = tl.maximum(m_i, page_max)
+            m_ij = tl.where(active, next_max, m_i)
+            alpha = tl.where(m_i > float("-inf"), tl.exp2(m_i - m_ij), 0.0)
+            # Clear every probability bit for an unselected row, including
+            # NaNs from K pages selected only by another query in the group.
+            probabilities = tl.exp2(logits - tl.expand_dims(next_max, TOKEN_AXIS))
+            row_bits = tl.where(active, -1, 0)
+            p = (probabilities.to(tl.int32, bitcast=True) & tl.expand_dims(row_bits, TOKEN_AXIS)).to(tl.float32, bitcast=True)
+        else:
+            qk_mask_flat = (
+                selected_rows[:, None]
+                & row_valid[:, None]
+                & (positions[None, :] <= row_abs[:, None])
+                & (positions[None, :] < seq_len)
+            )
+            if TOKEN_AXIS == 0:
+                qk_mask_flat = tl.trans(qk_mask_flat)
+            qk = tl.where(qk_mask_flat, qk_dot * sm_scale_log2e, float("-inf"))
 
-        m_ij = tl.maximum(
-            m_i,
-            tl.max(qk, axis=1),
-        )
+            m_ij = tl.maximum(
+                m_i,
+                tl.max(qk, axis=TOKEN_AXIS),
+            )
 
-        alpha = tl.where(
-            m_i > float("-inf"),
-            tl.exp2(m_i - m_ij),
-            0.0,
-        )
+            alpha = tl.where(
+                m_i > float("-inf"),
+                tl.exp2(m_i - m_ij),
+                0.0,
+            )
 
-        p = tl.where(
-            qk_mask_flat,
-            tl.exp2(qk - m_ij[:, None]),
-            0.0,
-        )
-        l_ij = tl.sum(p, axis=1)
+            p = tl.where(
+                qk_mask_flat,
+                tl.exp2(qk - tl.expand_dims(m_ij, TOKEN_AXIS)),
+                0.0,
+            )
+        l_ij = tl.sum(p, axis=TOKEN_AXIS)
+
+        if TOKEN_AXIS == 0:
+            p = tl.trans(p)
 
         acc_o = acc_o * alpha[:, None]
         l_i = l_i * alpha + l_ij
@@ -830,6 +935,14 @@ def minimax_m3_sparse_attn(
     )
 
     if use_grouped8:
+        use_page_mask32 = (
+            os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+            and batch == num_kv_heads == 1 and gqa_group_size == 8
+            and total_q == max_query_len and max_query_len in (128, 512, 1024, 4096) and block_table.shape[1] == 32
+            and topk == 16 and has_c200_topology(q.device)
+        )
+        if use_page_mask32:
+            grouped_query_size = 8 if max_query_len == 128 else 32
         grouped_grid = (
             triton.cdiv(max_query_len, grouped_query_size),
             num_kv_heads,
@@ -870,6 +983,7 @@ def minimax_m3_sparse_attn(
             MAX_TOPK=topk,
             BLOCK_TOPK=triton.next_power_of_2(topk),
             DECODE_MODE=False,
+            PAGE_MASK32=use_page_mask32,
             num_warps=1,
             num_stages=1,
         )
@@ -886,6 +1000,69 @@ def minimax_m3_sparse_attn(
         and triton.cdiv(total_q, prefix_group) * num_kv_heads >= 64
         and total_q * num_heads * (head_dim + 2) * 4 <= 64 * 1024 * 1024
     )
+    grid = (
+        max_query_len,
+        num_kv_heads,
+        batch,
+    )
+
+    # The experimental packed-K path has been evaluated for this long-prefill
+    # workload. Grouped prefill has already returned above.
+    use_packed_k = (
+        use_shared_prefix
+        and gqa_group_size == 8
+        and head_dim == 128
+        and topk == 16
+        and max_query_len >= 1024
+        and kv_cache.shape[1] == num_kv_heads
+        and kv_cache.shape[2] == SPARSE_BLOCK_SIZE
+        and kv_cache.shape[3] >= 2 * head_dim
+        and os.environ.get("FLAG_ATTN_MSA_PACKED_K") == "1"
+    )
+    early_v_dma = use_packed_k or (
+        head_dim == 128
+        and block_size_h <= 8
+        and os.environ.get("FLAG_ATTN_MSA_EARLY_V_DMA") == "1"
+    )
+    eligible_tail_shape = (
+        use_packed_k
+        and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1"
+        and batch == num_kv_heads == 1
+        and total_q == max_query_len
+        and (max_query_len, block_table.shape[1]) in C200_PAIRED_PREFILL_SHAPES
+        and has_c200_topology(q.device)
+    )
+    balance_tail = eligible_tail_shape and (max_query_len, block_table.shape[1]) == (1024, 128)
+
+    direct = _gqa_sparse_fwd_direct
+    compiler_options = {}
+    if eligible_tail_shape and os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1":
+        from triton.backends.enflame.compiler import GCUOptions
+
+        if "paired_sparse_prefill" in GCUOptions.__dataclass_fields__:
+            from .paired_direct import _c200_paired_prefill_direct
+
+            balance_tail = True
+            direct = _c200_paired_prefill_direct
+            compiler_options = {
+                "paired_sparse_prefill": True,
+                "LINEAR_PAIRS": max_query_len > 1024,
+                "MAX_REDUCE_PAGE_IDS": (max_query_len, block_table.shape[1]) == (1024, 128)
+                and kv_cache.shape[0] <= (1 << 22),
+                # The signed int32 word has 22 physical-page bits and 9 logical-page bits.
+                "PACK_PAGE_IDS": kv_cache.shape[0] <= (1 << 22),
+            }
+    check_four_slots = (
+        os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
+        and batch == num_kv_heads == 1 and total_q == max_query_len
+        and (max_query_len, block_table.shape[1]) in C200_PAIRED_PREFILL_SHAPES and topk == 16
+        and gqa_group_size == 8 and q.dtype == torch.bfloat16
+        and has_c200_topology(q.device)
+    )
+    write_page_words = check_four_slots and compiler_options.get("PACK_PAGE_IDS", False)
+    if write_page_words:
+        compiler_options["PREMAPPED_IDS"] = True
+    direct_ids = torch.empty(topk_idx.shape, dtype=torch.int32, device=q.device) if write_page_words else topk_idx
     partial = maximum = denom = counts = output
     if use_shared_prefix:
         partial = torch.empty(q.shape, device=q.device, dtype=torch.float32)
@@ -919,46 +1096,37 @@ def minimax_m3_sparse_attn(
             prefix_group,
             block_size_h,
             triton.next_power_of_2(head_dim),
+            CHECK_FOUR_SLOTS=check_four_slots,
+            page_words=direct_ids,
+            WRITE_PAGE_WORDS=write_page_words,
             num_warps=1,
             num_stages=1,
         )
 
-    grid = (
-        max_query_len,
-        num_kv_heads,
-        batch,
-    )
-
-    # The experimental packed-K path has been evaluated for this long-prefill
-    # workload. Grouped prefill has already returned above.
-    use_packed_k = (
-        use_shared_prefix
-        and gqa_group_size == 8
-        and head_dim == 128
-        and topk == 16
-        and max_query_len >= 1024
-        and kv_cache.shape[1] == num_kv_heads
-        and kv_cache.shape[2] == SPARSE_BLOCK_SIZE
-        and kv_cache.shape[3] >= 2 * head_dim
-        and os.environ.get("FLAG_ATTN_MSA_PACKED_K") == "1"
-    )
-    early_v_dma = use_packed_k or (
-        head_dim == 128
-        and block_size_h <= 8
-        and os.environ.get("FLAG_ATTN_MSA_EARLY_V_DMA") == "1"
-    )
     packed_k = (
         kv_cache[..., :head_dim].transpose(-1, -2).contiguous()
         if use_packed_k
         else output
     )
 
-    _gqa_sparse_fwd_direct[grid](
+    direct_cache = kv_cache
+    if (
+        compiler_options.get("LINEAR_PAIRS")
+        and max_query_len in (4096, 8192)
+        and block_table.shape[1] == kv_cache.shape[0] == 128
+        and kv_cache.is_contiguous()
+    ):
+        direct_cache = kv_cache[..., head_dim:].contiguous()
+        compiler_options["V_OFFSET"] = 0
+
+    if balance_tail:
+        grid = (528 if max_query_len == 1024 else max_query_len // 2, num_kv_heads, batch)
+    direct[grid](
         q,
-        kv_cache,
+        direct_cache,
         output,  # unused BF16 k_scale placeholder
         output,  # unused BF16 v_scale placeholder
-        topk_idx,
+        direct_ids,
         output,
         block_table,
         cu_seqlens_q,
@@ -969,22 +1137,22 @@ def minimax_m3_sparse_attn(
         gqa_group_size,
         head_dim,
         topk,
-        1,  # num_q_loop
+        2 if balance_tail else 1,  # num_q_loop
         sm_scale,
         q.stride(0),
         q.stride(1),
         q.stride(2),
-        kv_cache.stride(0),
-        kv_cache.stride(1),
-        kv_cache.stride(2),
-        kv_cache.stride(3),
+        direct_cache.stride(0),
+        direct_cache.stride(1),
+        direct_cache.stride(2),
+        direct_cache.stride(3),
         0,  # stride_ks_h
         0,  # stride_ks_t
         0,  # stride_vs_h
         0,  # stride_vs_t
-        topk_idx.stride(0),
-        topk_idx.stride(1),
-        topk_idx.stride(2),
+        direct_ids.stride(0),
+        direct_ids.stride(1),
+        direct_ids.stride(2),
         output.stride(0),
         output.stride(1),
         output.stride(2),
@@ -1013,6 +1181,8 @@ def minimax_m3_sparse_attn(
         USE_PACKED_K=use_packed_k,
         EARLY_V_DMA=early_v_dma,
         PRELOAD_PAGE_META=use_packed_k and os.environ.get("FLAG_ATTN_MSA_PRELOAD_PAGE_META") == "1",
+        BALANCE_TAIL=balance_tail,
+        **compiler_options,
     )
 
 
