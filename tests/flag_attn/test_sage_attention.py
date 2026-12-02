@@ -230,3 +230,33 @@ def test_short_additive_preserves_nonfinite_scale_with_full_compute_tile(kv_len)
     # The historical K64 path evaluates a padded zero dot times the nonfinite scale.
     assert torch.isnan(out).all()
     assert torch.isnan(lse).all()
+
+
+@pytest.mark.sage_attention
+@pytest.mark.skipif(
+    not (test_backend.runtime.device.vendor_name == "iluvatar" and test_backend.is_available()
+         and test_backend.get_device_name() == "Iluvatar BI-V150 OAM"),
+    reason="Exercises the BI-V150 Q256 matrix-load path",
+)
+@pytest.mark.parametrize("operand", ["k", "v"])
+def test_q256_accepts_contiguous_storage_offset(operand):
+    torch.manual_seed(2026)
+    shape = (4, 32, 513, 128)
+    q = torch.randint(-16, 17, shape, dtype=torch.int8, device=test_backend.device)
+    k = torch.randint_like(q, -16, 17)
+    v = torch.randn(shape, dtype=torch.float16, device=test_backend.device)
+    qs = torch.full((4, 32, 5), 0.03, device=q.device)
+    ks = torch.full((4, 32, 9), 0.02, device=q.device)
+    expected, _ = sage_attention(q, k, v, qs, ks, output_dtype=torch.bfloat16)
+
+    original = k if operand == "k" else v
+    storage = torch.empty(original.numel() + 1, device=q.device, dtype=original.dtype)
+    shifted = storage[1:].view_as(original)
+    shifted.copy_(original)
+    assert shifted.is_contiguous() and shifted.data_ptr() % 64
+    assert torch.equal(original, shifted)
+    actual, _ = sage_attention(
+        q, shifted if operand == "k" else k, shifted if operand == "v" else v,
+        qs, ks, output_dtype=torch.bfloat16,
+    )
+    assert torch.equal(actual, expected)

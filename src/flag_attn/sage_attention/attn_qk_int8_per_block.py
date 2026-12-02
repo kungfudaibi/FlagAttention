@@ -341,6 +341,11 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
                  and q.is_contiguous() and k.is_contiguous() and v.is_contiguous())
     num_stages = 3 if head_dim == 64 else 4
     if pv_fp32:
+        # BI Q256 matrix loads require 64-byte-aligned K and V base addresses.
+        if k.data_ptr() % 64:
+            k = k.clone()
+        if v.data_ptr() % 64:
+            v = v.clone()
         BLOCK_M = 256
         BLOCK_N = 128
     if partial_bool or short_q16:
