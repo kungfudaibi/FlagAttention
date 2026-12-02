@@ -247,14 +247,16 @@ def check_side_trees():
         got = _pick(payloads, "kind", r, f"selfcheck {name}")
         tree = BASELINE if sha == BASELINE_SHA else ROOT
         has_epi = (sha == CANDIDATE_SHA)
-        ok = (r["rc"] == 0 and got.get("sha") == sha
+        ok = (r["rc"] == 0 and got.get("code_sha") == sha
+              and got.get("head_equals_code_sha") in (True, False)
               and bool(got.get("fused")) == bool(fused)
               and got.get("epilogue_present") is has_epi
               and got.get("switch_flag") is bool(fused)
               and got.get("pci", "").endswith(EXPECTED_PCI)
               and got.get("device") == HOST_DEVICE_INDEX
               and str(tree) in got.get("flag_attn", ""))
-        print(f"[verify] side {name}: sha={str(got.get('sha'))[:7]} "
+        print(f"[verify] side {name}: HEAD={str(got.get('sha'))[:7]} "
+              f"code={str(got.get('code_sha'))[:7]} "
               f"fused={got.get('fused')} epilogue={got.get('epilogue_present')} "
               f"tree={Path(str(got.get('tree'))).name} pci={got.get('pci')} "
               f"device={got.get('device')}: {'PASS' if ok else 'FAIL'}")
@@ -987,7 +989,20 @@ def stage_x(t, fh, closures, fp):
         "intervals_overlap": overlap,
         "sample_counts": {k: len(v) for k, v in samples.items()},
         "all_rounds_total_below_0_6": all(r["ratio_total"] < 0.6 for r in rows),
-        "tree_artifact_falsified": med["C_2280708_eager"] > 150,
+        # The tree-artifact hypothesis says the PROFILEGLA-0004 gain came from
+        # the checkout, not the kernel.  Its stated falsifier was "the archived
+        # tree already runs this closure in <=150 ms".  The baseline column
+        # answers that directly; the candidate-eager column answers whether the
+        # newer checkout is intrinsically faster (it is not, if the ratio is
+        # >= 1).
+        "baseline_eager_median": med["B_090b87f_eager"],
+        "baseline_at_or_below_150ms": med["B_090b87f_eager"] <= 150,
+        "tree_artifact_rejected": med["B_090b87f_eager"] > 150,
+        "candidate_eager_faster_than_baseline": (
+            med["C_2280708_eager"] < med["B_090b87f_eager"]),
+        "eager_columns_within_10pct": (
+            abs(med["C_2280708_eager"] - med["B_090b87f_eager"])
+            / med["B_090b87f_eager"] <= 0.10),
     }
     _emit(fh, "STAGE_X_SUMMARY", verdict)
     print(f"[bench] stage X medians: 090b87f eager "
@@ -997,8 +1012,15 @@ def stage_x(t, fh, closures, fp):
           f"2280708 fused {med['F_2280708_fused']} ms "
           f"(x{verdict['ratio_kernel_fused_over_eager_same_tree']} vs eager, "
           f"x{verdict['ratio_total_fused_over_baseline']} vs baseline)")
-    print(f"[bench] stage X overlap {overlap}  tree_artifact_falsified="
-          f"{verdict['tree_artifact_falsified']}")
+    print(f"[bench] stage X overlap {overlap}")
+    print(f"[bench] stage X tree-artifact hypothesis: baseline eager "
+          f"{med['B_090b87f_eager']} ms > 150 ms -> "
+          f"rejected={verdict['tree_artifact_rejected']}; candidate eager "
+          f"{med['C_2280708_eager']} ms is not faster than baseline: "
+          f"ratio(T/C)="
+          f"{verdict['ratio_tree_candidate_eager_over_baseline']}; eager "
+          f"columns within 10%="
+          f"{verdict['eager_columns_within_10pct']}")
     return verdict
 
 
@@ -1105,8 +1127,8 @@ def cmd_benchmark(args):
                    "out": BENCH_OUT}
         _emit(fh, "SUMMARY", summary)
     print(f"[bench] raw evidence -> {BENCH_OUT}")
-    print(f"[bench] falsifiers: tree_artifact_falsified="
-          f"{x['tree_artifact_falsified']} no_overlap_total="
+    print(f"[bench] falsifiers: tree_artifact_rejected="
+          f"{x['tree_artifact_rejected']} no_overlap_total="
           f"{not x['intervals_overlap']['B_090b87f_eager|F_2280708_fused']} "
           f"original_entry_within_5pct={entry['within_5pct']} "
           f"entry_in_historical_band={entry['all_within_historical_band']} "

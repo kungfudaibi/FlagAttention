@@ -106,8 +106,17 @@ def tree_identity(tree, expect_sha, fused):
     epi = Path(tree) / "src/flag_attn/runtime/backend/_enflame/FLA/gla/epilogue.py"
     sha = subprocess.run(["git", "-C", tree, "rev-parse", "HEAD"],
                          capture_output=True, text=True, check=False).stdout.strip()
-    if sha != expect_sha:
-        raise SystemExit(f"SIDE_FAIL: HEAD {sha} != {expect_sha}")
+
+    def git(*args):
+        return subprocess.run(["git", "-C", tree, *args], capture_output=True,
+                              text=True, check=False)
+
+    ancestor = git("merge-base", "--is-ancestor", expect_sha, "HEAD").returncode == 0
+    diff = git("diff", "--stat", expect_sha, "HEAD", "--",
+               "src", "tests", "benchmark").stdout.strip()
+    if sha != expect_sha and not (ancestor and not diff):
+        raise SystemExit(f"SIDE_FAIL: HEAD {sha} is not {expect_sha} with "
+                         f"identical src/tests/benchmark: {diff}")
     if fused and not epi.exists():
         raise SystemExit(f"SIDE_FAIL: fused side needs {epi}, which is absent")
     if not fused and sha == "090b87f9856d851963fa9177494a27f36c3d465c" \
@@ -129,7 +138,9 @@ def tree_identity(tree, expect_sha, fused):
     flag = None
     if epi.exists():
         flag = bool(_epi().FUSED_EPILOGUE_ENABLED)
-    return {"sha": sha, "tree": tree, "fused": bool(fused),
+    return {"sha": sha, "head": sha, "code_sha": expect_sha,
+            "head_equals_code_sha": sha == expect_sha,
+            "tree": tree, "fused": bool(fused),
             "flag_attn": str(pkg), "epilogue_present": epi.exists(),
             "switch_flag": flag,
             "chunk_gla_sha256": _sha256_file(cg.__file__),
