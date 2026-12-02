@@ -130,7 +130,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_M: tl.constexpr,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
-              RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
+              RETURN_LSE: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, IS_Q_TAIL: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, RAGGED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
               ):
     start_m = tl.program_id(0)
 
@@ -140,11 +140,12 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     q_scale_offset = (off_z * H + off_h) * tl.cdiv(qo_len, 128)
     k_scale_offset = (off_z * (H // num_kv_groups) + off_h // num_kv_groups) * tl.cdiv(kv_len, 64)
 
-    offs_m = start_m * BLOCK_M + tl.arange(0, BLOCK_M)
+    q_origin = qo_len // 256 * 256 if IS_Q_TAIL else 0
+    offs_m = q_origin + start_m * BLOCK_M + tl.arange(0, BLOCK_M)
     offs_n = tl.arange(0, BLOCK_N)
     offs_k = tl.arange(0, HEAD_DIM)
     Q_ptrs = Q + (off_z * stride_qz + off_h * stride_qh) + offs_m[:, None] * stride_qn + offs_k[None, :]
-    Q_scale_ptr = Q_scale + q_scale_offset + (start_m // 8 if BLOCK_M == 16 else start_m * (BLOCK_M // 128))
+    Q_scale_ptr = Q_scale + q_scale_offset + q_origin // 128 + (start_m // 8 if BLOCK_M == 16 else start_m * (BLOCK_M // 128))
     K_ptrs = K + (off_z * stride_kz + (off_h // num_kv_groups) * stride_kh) + offs_n[None, :] * stride_kn + offs_k[:, None]
     K_scale_ptr = K_scale + k_scale_offset
     V_ptrs = V + (off_z * stride_vz + (off_h // num_kv_groups) * stride_vh) + offs_n[:, None] * stride_vn + offs_k[None, :]
@@ -342,21 +343,27 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             raise ValueError("maxnreg must be positive")
         launch_options["maxnreg"] = maxnreg
 
-    _attn_fwd[grid](
-        q, k, v, q_scale, k_scale, o, attn_mask, lse,
-        stride_bz_q, stride_h_q, stride_seq_q,
-        stride_bz_k, stride_h_k, stride_seq_k,
-        stride_bz_v, stride_h_v, stride_seq_v,
-        stride_bz_o, stride_h_o, stride_seq_o,
-        stride_bz_mask, stride_h_mask, stride_m_mask, stride_n_mask,
-        qo_len, kv_len,
-        h_qo, num_kv_groups,
-        BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
-        STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-        ALIGNED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 == 0 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
-        RAGGED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 else 0,
-        num_warps=4 if head_dim == 64 else 8,
-        num_stages=num_stages,
-        **launch_options)
+    launches = [(grid, BLOCK_M, False)]
+    if pv_fp32 and 0 < qo_len % 256 <= 128:
+        tail_block = max(16, triton.next_power_of_2(qo_len % 256))
+        launches = [((qo_len // 256, h_qo, b), 256, False), ((1, h_qo, b), tail_block, True)]
+
+    for grid, block_m, is_q_tail in launches:
+        _attn_fwd[grid](
+            q, k, v, q_scale, k_scale, o, attn_mask, lse,
+            stride_bz_q, stride_h_q, stride_seq_q,
+            stride_bz_k, stride_h_k, stride_seq_k,
+            stride_bz_v, stride_h_v, stride_seq_v,
+            stride_bz_o, stride_h_o, stride_seq_o,
+            stride_bz_mask, stride_h_mask, stride_m_mask, stride_n_mask,
+            qo_len, kv_len,
+            h_qo, num_kv_groups,
+            BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
+            STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
+            ALIGNED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 == 0 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            RAGGED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 else 0,
+            num_warps=4 if head_dim == 64 else 8,
+            num_stages=num_stages,
+            **launch_options)
 
     return o, lse
