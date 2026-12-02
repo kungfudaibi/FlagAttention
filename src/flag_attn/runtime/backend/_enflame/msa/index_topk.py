@@ -1011,6 +1011,8 @@ def minimax_m3_index_topk(
         )
         if load_full_pages:
             row_tile = {32: 64, 128: 16}.get(max_blocks, row_tile)
+            if max_blocks == 128 and max_query_len == 1024 and out is None:
+                row_tile = 64
             if max_blocks == 128 and max_query_len in (4096, 8192) and out is None:
                 row_tile = 128
         kernel = _prefill_topk_rows_enflame if row_tile > 1 else _prefill_topk_streaming_enflame
