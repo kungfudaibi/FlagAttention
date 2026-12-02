@@ -40,6 +40,9 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
             k_mask = offs_n[None, :] < (kv_len - start_n)
             k = tl.load(K_ptrs, mask=k_mask)
             k_scale = tl.load(K_scale_ptr)
+            if BLOCK_N == 128:
+                right_scale = tl.load(K_scale_ptr + 1, mask=start_n + 64 < kv_len, other=1.0)
+                k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
 
             qk = tl.dot(q, k).to(tl.float32) * (q_scale * k_scale)
 
@@ -70,7 +73,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
                 acc += tl.dot(p, v, out_dtype=tl.float16)
             m_i = m_ij
         K_ptrs += BLOCK_N * stride_kn
-        K_scale_ptr += 1
+        K_scale_ptr += BLOCK_N // 64
         V_ptrs += BLOCK_N * stride_vn
     return acc, l_i, m_i
 
@@ -94,7 +97,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     off_h = tl.program_id(1).to(tl.int64)
 
     q_scale_offset = (off_z * H + off_h) * tl.cdiv(qo_len, BLOCK_M)
-    k_scale_offset = (off_z * (H // num_kv_groups) + off_h // num_kv_groups) * tl.cdiv(kv_len, BLOCK_N)
+    k_scale_offset = (off_z * (H // num_kv_groups) + off_h // num_kv_groups) * tl.cdiv(kv_len, 64)
 
     offs_m = start_m * BLOCK_M + tl.arange(0, BLOCK_M)
     offs_n = tl.arange(0, BLOCK_N)
@@ -178,6 +181,8 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     # The four-stage additive-mask kernel exceeds BI-V150 shared memory at D128.
     additive_d128 = is_biv150 and head_dim == 128 and attn_mask is not None and attn_mask.dtype == torch.float32
     num_stages = 3 if head_dim == 64 else 4
+    if pv_fp32:
+        BLOCK_N = 128
     if pv_fp32 or additive_d128:
         num_stages = 1
     # BI's unmasked and additive paths can retain the initial unit in the first softmax sum.
