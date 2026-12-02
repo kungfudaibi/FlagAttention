@@ -465,6 +465,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         # Keep the original 16/8/4/2/1 grouping and specialize only the actual tail.
         ragged_len = (16 + group_blocks) * 128 + kv_len % 128
     for grid, block_m, is_q_tail in launches:
+        full_q_tiles = pv_fp32 and qo_len > 4096 and block_m == 256 and grid[0] == qo_len // 256
         _attn_fwd[grid](
             q, k, v, q_scale, k_scale, o, attn_mask, lse,
             stride_bz_q, stride_h_q, stride_seq_q,
@@ -476,7 +477,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, ALIGNED_Q_LOAD=dynamic_aligned and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, ALIGNED_Q_LOAD=(dynamic_aligned or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=ragged_len,
             num_warps=4 if head_dim == 64 and not pv_fp32 else 8,
             num_stages=num_stages,
