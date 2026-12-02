@@ -383,8 +383,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     pv_fp32 = (
         is_biv150 and tensor_layout == "HND" and q.shape == k.shape == v.shape
         and b == 4 and h_qo == 32
-        and ((head_dim == 128 and 512 <= qo_len <= 32768)
-             or (head_dim == 64 and qo_len in (1024, 2048, 4096)))
+        and head_dim in (64, 128) and 512 <= qo_len <= 32768
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
         and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
         and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
