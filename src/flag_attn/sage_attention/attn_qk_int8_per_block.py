@@ -200,11 +200,30 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     else:
         prefix = prefix_tag
         inner_length = kv_len
-    acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, inner_length, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
-                                    start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
-                                    BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix_tag, MASKED_PV, ADDITIVE_PV, DYNAMIC_ALIGNED
-                                    )
+    if DYNAMIC_ALIGNED and RAGGED_KV_LEN and BLOCK_M == 256 and (prefix_tag // BLOCK_N) % 2:
+        # Consume full groups of eight, then the remaining complete K128 tiles.
+        grouped = prefix // (8 * BLOCK_N) * (8 * BLOCK_N)
+        acc, l_i, m_i = _attn_fwd_inner(
+            acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, grouped,
+            K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn, start_m,
+            mask_ptrs, parent_mask_ptrs, stride_maskn, BLOCK_M, HEAD_DIM, BLOCK_N,
+            4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE,
+            PV_FP32, 8 * BLOCK_N, MASKED_PV, ADDITIVE_PV, True,
+        )
+        acc, l_i, m_i = _attn_fwd_inner(
+            acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, prefix - grouped,
+            K_ptrs + grouped * stride_kn, K_scale_ptr + grouped // 64, V_ptrs + grouped * stride_vn,
+            stride_kn, stride_vn, start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
+            BLOCK_M, HEAD_DIM, BLOCK_N, 4 - STAGE, offs_m, offs_n,
+            PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, BLOCK_N,
+            MASKED_PV, ADDITIVE_PV, True,
+        )
+    else:
+        acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, inner_length, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
+                                        start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
+                                        BLOCK_M, HEAD_DIM, BLOCK_N,
+                                        4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix_tag, MASKED_PV, ADDITIVE_PV, DYNAMIC_ALIGNED
+                                        )
     if RAGGED_KV_LEN and RAGGED_KV_LEN % BLOCK_N == 1:
         # One real key contributes one score and one weighted value per query.
         k_last = tl.load(K + off_z * stride_kz + (off_h // num_kv_groups) * stride_kh
