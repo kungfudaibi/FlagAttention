@@ -123,7 +123,7 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
         if runtime.device.vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
             grid = (triton.cdiv(qo_len, 128) + triton.cdiv(kv_len, 64), b * h_qo)
             _quant_qk[grid](q, k, q_int8, k_int8, q_scale, k_scale,
-                            sm_scale * 1.44269504, T=qo_len, C=head_dim)
+                            sm_scale * 1.44269504, T=qo_len, C=head_dim, num_warps=8)
             return q_int8, q_scale, k_int8, k_scale
 
     grid = ((qo_len + BLKQ - 1) // BLKQ, h_qo, b)
