@@ -1000,8 +1000,7 @@ def minimax_m3_index_topk(
         return topk_idx
 
     if _select_prefill_topk_path(score, topk, max_query_len) == "streaming" and batch <= 255 and num_heads <= 255:
-        # Bound the live FP32 score tile to 4096 elements. Wider rows retain
-        # streaming selection rather than expanding local work without limit.
+        # Default to at most 4096 live scores per tile before applying C200-specific sizes.
         row_tile = 8 if max_blocks <= 512 and topk <= 32 else 1
         load_full_pages = (
             os.environ.get("FLAG_ATTN_MSA_PAIRED_DIRECT") == "1"
@@ -1012,6 +1011,8 @@ def minimax_m3_index_topk(
         )
         if load_full_pages:
             row_tile = {32: 64, 128: 16}.get(max_blocks, row_tile)
+            if max_blocks == 128 and max_query_len in (4096, 8192) and out is None:
+                row_tile = 128
         kernel = _prefill_topk_rows_enflame if row_tile > 1 else _prefill_topk_streaming_enflame
         kernel[(triton.cdiv(max_query_len, row_tile), batch, num_heads)](
             score,
