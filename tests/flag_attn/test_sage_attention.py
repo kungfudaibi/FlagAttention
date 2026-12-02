@@ -210,3 +210,23 @@ def test_short_additive_mask_ignores_padding_for_rows_with_keys(kv_len):
     assert torch.count_nonzero(out[..., 1, :]).item() == 0
     expected_empty_lse = torch.full_like(lse[..., 1], -1e6 + math.log2(64 - kv_len))
     torch.testing.assert_close(lse[..., 1], expected_empty_lse, rtol=0, atol=0)
+
+
+@pytest.mark.sage_attention
+@pytest.mark.skipif(
+    not (test_backend.runtime.device.vendor_name == "iluvatar" and test_backend.is_available()
+         and test_backend.get_device_name() == "Iluvatar BI-V150 OAM"),
+    reason="BI-V150 additive-mask online normalization regression",
+)
+@pytest.mark.parametrize("kv_len", [16, 32])
+def test_short_additive_preserves_nonfinite_scale_with_full_compute_tile(kv_len):
+    q = torch.ones((1, 1, 7, 128), dtype=torch.int8, device=test_backend.device)
+    k = torch.ones((1, 1, kv_len, 128), dtype=q.dtype, device=q.device)
+    v = torch.ones_like(k, dtype=torch.float16)
+    q_scale = torch.full((1, 1, 1), -float("inf"), device=q.device, dtype=torch.float32)
+    k_scale = torch.ones_like(q_scale)
+    mask = torch.zeros((1, 1, 7, kv_len), device=q.device, dtype=torch.float32)
+    out, lse = sage_attention(q, k, v, q_scale, k_scale, attn_mask=mask, return_lse=True)
+    # The historical K64 path evaluates a padded zero dot times the nonfinite scale.
+    assert torch.isnan(out).all()
+    assert torch.isnan(lse).all()

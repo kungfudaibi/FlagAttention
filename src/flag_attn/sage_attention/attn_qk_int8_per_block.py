@@ -136,7 +136,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     offs_n = tl.arange(0, BLOCK_N)
     offs_k = tl.arange(0, HEAD_DIM)
     Q_ptrs = Q + (off_z * stride_qz + off_h * stride_qh) + offs_m[:, None] * stride_qn + offs_k[None, :]
-    Q_scale_ptr = Q_scale + q_scale_offset + (start_m // 8 if PARTIAL_BOOL else start_m * (BLOCK_M // 128))
+    Q_scale_ptr = Q_scale + q_scale_offset + (start_m // 8 if BLOCK_M == 16 else start_m * (BLOCK_M // 128))
     K_ptrs = K + (off_z * stride_kz + (off_h // num_kv_groups) * stride_kh) + offs_n[None, :] * stride_kn + offs_k[:, None]
     K_scale_ptr = K_scale + k_scale_offset
     V_ptrs = V + (off_z * stride_vz + (off_h // num_kv_groups) * stride_vh) + offs_n[:, None] * stride_vn + offs_k[None, :]
@@ -280,12 +280,18 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
                        and v.dtype == torch.float16 and output_dtype in (torch.float16, torch.bfloat16))
     short_additive = (additive_d128 and 0 < kv_len < 64 and q.dtype == k.dtype == torch.int8
                       and v.dtype == torch.float16 and output_dtype in (torch.float16, torch.bfloat16))
+    short_q16 = (short_additive and kv_len > 1 and b == h_qo == h_kv == 1
+                 and tensor_layout == "HND" and 1 <= qo_len <= 256 and maxnreg is None
+                 and q.is_contiguous() and k.is_contiguous() and v.is_contiguous())
     num_stages = 3 if head_dim == 64 else 4
     if pv_fp32:
         BLOCK_M = 256
         BLOCK_N = 128
-    if partial_bool:
+    if partial_bool or short_q16:
         BLOCK_M = 16
+    if short_q16:
+        # A masked lane retains legacy NaN propagation when the scale product is not finite.
+        BLOCK_N = 16 if kv_len < 16 else 32 if kv_len < 32 else 64
     if pv_fp32 or additive_d128:
         num_stages = 1
     # BI's unmasked and additive paths can retain the initial unit in the first softmax sum.
