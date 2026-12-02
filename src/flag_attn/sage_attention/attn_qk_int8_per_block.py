@@ -48,7 +48,10 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                 k = tl.load(K_ptrs)
             else:
                 k_mask = offs_n[None, :] < (kv_len - start_n)
-                k = tl.load(K_ptrs, mask=k_mask)
+                if SHORT_ADDITIVE and BLOCK_M == 16:
+                    k = tl.load(K_ptrs, mask=k_mask, other=0)
+                else:
+                    k = tl.load(K_ptrs, mask=k_mask)
             k_scale = tl.load(K_scale_ptr)
             if BLOCK_N == 128:
                 if ALIGNED_KV_LEN:
@@ -87,7 +90,10 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
             if ALIGNED_KV_LEN:
                 v = tl.load(V_ptrs)
             else:
-                v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
+                if SHORT_ADDITIVE and BLOCK_M == 16:
+                    v = tl.load(V_ptrs, mask=offs_n[:, None] < (kv_len - start_n), other=0)
+                else:
+                    v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
             p = p.to(tl.float16)
 
             if PARTIAL_BOOL:
