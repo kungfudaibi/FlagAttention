@@ -1109,11 +1109,21 @@ def minimax_m3_sparse_attn(
         else output
     )
 
+    direct_cache = kv_cache
+    if (
+        compiler_options.get("LINEAR_PAIRS")
+        and max_query_len in (4096, 8192)
+        and block_table.shape[1] == kv_cache.shape[0] == 128
+        and kv_cache.is_contiguous()
+    ):
+        direct_cache = kv_cache[..., head_dim:].contiguous()
+        compiler_options["V_OFFSET"] = 0
+
     if balance_tail:
         grid = (528 if max_query_len == 1024 else max_query_len // 2, num_kv_heads, batch)
     direct[grid](
         q,
-        kv_cache,
+        direct_cache,
         output,  # unused BF16 k_scale placeholder
         output,  # unused BF16 v_scale placeholder
         direct_ids,
@@ -1132,10 +1142,10 @@ def minimax_m3_sparse_attn(
         q.stride(0),
         q.stride(1),
         q.stride(2),
-        kv_cache.stride(0),
-        kv_cache.stride(1),
-        kv_cache.stride(2),
-        kv_cache.stride(3),
+        direct_cache.stride(0),
+        direct_cache.stride(1),
+        direct_cache.stride(2),
+        direct_cache.stride(3),
         0,  # stride_ks_h
         0,  # stride_ks_t
         0,  # stride_vs_h

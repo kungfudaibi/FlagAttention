@@ -6,9 +6,9 @@ import triton.language as tl
 
 
 @triton.jit
-def _pair_load(packed, cache, page, head, nh, KB: tl.constexpr, KH: tl.constexpr, KN: tl.constexpr, KD: tl.constexpr):
+def _pair_load(packed, cache, page, head, nh, KB: tl.constexpr, KH: tl.constexpr, KN: tl.constexpr, KD: tl.constexpr, V_OFFSET: tl.constexpr):
     kp = tl.make_block_ptr(packed + (page * nh + head) * 16384, (128, 128), (128, 1), (0, 0), (128, 128), (1, 0))
-    vp = tl.make_block_ptr(cache + page * KB + head * KH + 128 * KD, (128, 128), (KN, KD), (0, 0), (128, 128), (1, 0))
+    vp = tl.make_block_ptr(cache + page * KB + head * KH + V_OFFSET * KD, (128, 128), (KN, KD), (0, 0), (128, 128), (1, 0))
     return (
         tl.load(kp, boundary_check=(0, 1), padding_option="zero"),
         tl.load(vp, boundary_check=(0, 1), padding_option="zero"),
@@ -22,8 +22,8 @@ def _pair_load_k(packed, page, head, nh):
 
 
 @triton.jit
-def _pair_load_v(cache, page, head, KB: tl.constexpr, KH: tl.constexpr, KN: tl.constexpr, KD: tl.constexpr):
-    vp = tl.make_block_ptr(cache + page * KB + head * KH + 128 * KD, (128, 128), (KN, KD), (0, 0), (128, 128), (1, 0))
+def _pair_load_v(cache, page, head, KB: tl.constexpr, KH: tl.constexpr, KN: tl.constexpr, KD: tl.constexpr, V_OFFSET: tl.constexpr):
+    vp = tl.make_block_ptr(cache + page * KB + head * KH + V_OFFSET * KD, (128, 128), (KN, KD), (0, 0), (128, 128), (1, 0))
     return tl.load(vp, boundary_check=(0, 1), padding_option="zero")
 
 
@@ -129,6 +129,7 @@ def _c200_paired_prefill_direct(
     PREMAPPED_IDS: tl.constexpr = False,
     LINEAR_PAIRS: tl.constexpr = False,
     MAX_REDUCE_PAGE_IDS: tl.constexpr = False,
+    V_OFFSET: tl.constexpr = 128,
 ):
     # Each program advances two queries, with a runtime residual page count per query.
     launch_id = tl.program_id(0)
@@ -226,11 +227,11 @@ def _c200_paired_prefill_direct(
     b1, g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
     for j in range(n1):
         k0, v0 = _pair_load(
-            packed_k_ptr, kv_cache_ptr, g0, head, num_kv_heads, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d
+            packed_k_ptr, kv_cache_ptr, g0, head, num_kv_heads, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d, V_OFFSET
         )
         k1 = _pair_load_k(packed_k_ptr, g1, head, num_kv_heads)
         m0, l0, a0 = _pair_step(q0, k0, v0, b0, tl.where(j < n0, prefix + ix0, -1), seq, scale, m0, l0, a0)
-        v1 = _pair_load_v(kv_cache_ptr, g1, head, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d)
+        v1 = _pair_load_v(kv_cache_ptr, g1, head, stride_kv_blk, stride_kv_h, stride_kv_pos, stride_kv_d, V_OFFSET)
         select = off_page == first_slot + j + 1
         next_b0, next_g0 = _pair_page_info(block0, page0, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
         next_b1, next_g1 = _pair_page_info(block1, page1, select, PACK_PAGE_IDS, MAX_REDUCE_PAGE_IDS)
