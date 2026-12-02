@@ -105,14 +105,14 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     off_z = tl.program_id(2).to(tl.int64)
     off_h = tl.program_id(1).to(tl.int64)
 
-    q_scale_offset = (off_z * H + off_h) * tl.cdiv(qo_len, BLOCK_M)
+    q_scale_offset = (off_z * H + off_h) * tl.cdiv(qo_len, 128)
     k_scale_offset = (off_z * (H // num_kv_groups) + off_h // num_kv_groups) * tl.cdiv(kv_len, 64)
 
     offs_m = start_m * BLOCK_M + tl.arange(0, BLOCK_M)
     offs_n = tl.arange(0, BLOCK_N)
     offs_k = tl.arange(0, HEAD_DIM)
     Q_ptrs = Q + (off_z * stride_qz + off_h * stride_qh) + offs_m[:, None] * stride_qn + offs_k[None, :]
-    Q_scale_ptr = Q_scale + q_scale_offset + start_m
+    Q_scale_ptr = Q_scale + q_scale_offset + start_m * (BLOCK_M // 128)
     K_ptrs = K + (off_z * stride_kz + (off_h // num_kv_groups) * stride_kh) + offs_n[None, :] * stride_kn + offs_k[:, None]
     K_scale_ptr = K_scale + k_scale_offset
     V_ptrs = V + (off_z * stride_vz + (off_h // num_kv_groups) * stride_vh) + offs_n[:, None] * stride_vn + offs_k[None, :]
@@ -128,6 +128,9 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
 
     q = tl.load(Q_ptrs, mask = offs_m[:, None] < qo_len)
     q_scale = tl.load(Q_scale_ptr)
+    if BLOCK_M == 256:
+        second_scale = tl.load(Q_scale_ptr + 1)
+        q_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, second_scale)[:, None]
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
@@ -191,6 +194,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     additive_d128 = is_biv150 and head_dim == 128 and attn_mask is not None and attn_mask.dtype == torch.float32
     num_stages = 3 if head_dim == 64 else 4
     if pv_fp32:
+        BLOCK_M = 256
         BLOCK_N = 128
     if pv_fp32 or additive_d128:
         num_stages = 1
