@@ -25,11 +25,15 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PARTIAL_BOOL: tl.constexpr, SHORT_ADDITIVE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
                     ):
     lo, hi = 0, ALIGNED_KV_LEN if ALIGNED_KV_LEN else kv_len
-    group: tl.constexpr = (
-        8 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (8 * BLOCK_N) == 0 else
-        4 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (4 * BLOCK_N) == 0 else
-        2 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (2 * BLOCK_N) == 0 else 1
-    )
+    if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024:
+        group: tl.constexpr = (
+            16 if ALIGNED_KV_LEN % (16 * BLOCK_N) == 0 else
+            8 if ALIGNED_KV_LEN % (8 * BLOCK_N) == 0 else
+            4 if ALIGNED_KV_LEN % (4 * BLOCK_N) == 0 else
+            2 if ALIGNED_KV_LEN % (2 * BLOCK_N) == 0 else 1
+        )
+    else:
+        group: tl.constexpr = 1
     for group_start in range(lo, hi, group * BLOCK_N):
         for lane in tl.static_range(group):
             start_n = group_start + lane * BLOCK_N
