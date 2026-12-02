@@ -1,0 +1,93 @@
+{"bare_gcu_resolves_to": "gcu:5", "cell": "device", "cpu_affinity": [160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191], "device_index": 5, "device_name": "GCU", "pci": "0000:83:00.0", "python": "3.12.13", "serial": "A0D5460520864", "sip_count": 24, "torch": "2.10.0+cpu", "torch_gcu": "2.10.0+3.7.20260408", "total_memory_mib": 41846.1, "triton": "3.6.0"}
+{"cell": "benchmark_source", "expected": "2b53a27c1543c151dd6bab2ad6f40f8d1dc24f56cbc3ef20d7ce6288e22f239f", "path": "/workspace/agent-workspaces/sage-review-fix-5/.cache/profile-workspaces/profilesage-0008-b28563cebb-r1/benchmark/test_sage_attention_benchmark.py", "sha256": "2b53a27c1543c151dd6bab2ad6f40f8d1dc24f56cbc3ef20d7ce6288e22f239f", "unchanged": true}
+{"archived_baseline": "c50926cb7dcfb99520e186cca1ec3807d54c0628d2a7991e32d3c19b96bda48f", "cell": "candidate_source", "expected": "0ffa8a7163016e37905361c8fe97609e3a5663ed1fac5a216328f1c94a5d5477", "matches_profilesage_0007_source": true, "path": "src/flag_attn/runtime/backend/_enflame/sage_attention/attn_qk_int8_per_block.py", "sha256": "0ffa8a7163016e37905361c8fe97609e3a5663ed1fac5a216328f1c94a5d5477", "source_commit": "1bd269c0e82e695ad1c79f18511b1b8da55ac231"}
+..........................................                               [100%]
+=============================== warnings summary ===============================
+../../../../../../flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389
+  /flagos/lib/python3.12/site-packages/torch_gcu/transfer_to_gcu.py:389: ImportWarning: 
+      *************************************************************************************************************
+      The torch.Tensor.cuda and torch.nn.Module.cuda are replaced with torch.Tensor.gcu and torch.nn.Module.gcu now..
+      The backend in torch.distributed.init_process_group set to eccl now..
+      The torch.cuda.* and torch.cuda.amp.* are replaced with torch.gcu.* and torch.gcu.amp.* now..
+      The device parameters have been replaced with gcu in the function below:
+      torch.logspace, torch.randint, torch.hann_window, torch.rand, torch.full_like, torch.ones_like, torch.rand_like, torch.randperm, torch.arange, torch.frombuffer, torch.normal, torch._empty_per_channel_affine_quantized, torch.empty_strided, torch.empty_like, torch.scalar_tensor, torch.tril_indices, torch.bartlett_window, torch.ones, torch.sparse_coo_tensor, torch.randn, torch.kaiser_window, torch.tensor, torch.triu_indices, torch.as_tensor, torch.zeros, torch.randint_like, torch.full, torch.eye, torch._sparse_csr_tensor_unsafe, torch.empty, torch._sparse_coo_tensor_unsafe, torch.blackman_window, torch.zeros_like, torch.range, torch.sparse_csr_tensor, torch.randn_like, torch.from_file, torch._cudnn_init_dropout_state, torch._empty_affine_quantized, torch.linspace, torch.hamming_window, torch.empty_quantized, torch._pin_memory, torch.autocast, torch.load, torch.Tensor.new_empty, torch.Tensor.new_empty_strided, torch.Tensor.new_full, torch.Tensor.new_ones, torch.Tensor.new_tensor, torch.Tensor.new_zeros, torch.Tensor.to, torch.nn.Module.to, torch.nn.Module.to_empty
+      *************************************************************************************************************
+      
+    warnings.warn(msg, ImportWarning)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+42 passed, 1 warning in 61.41s (0:01:01)
+{"cell": "repository_tests", "pytest_exit": 0}
+{"archived_sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "bitwise_identical": true, "cell": "default_vs_archived_baseline", "current_sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"archived_sha256": "80dc200c3daa0968b6b1b822eb11156ade4cf8d5710f2355a896f5b402108254", "bitwise_identical": true, "cell": "default_vs_archived_baseline", "current_sha256": "80dc200c3daa0968b6b1b822eb11156ade4cf8d5710f2355a896f5b402108254", "shape": [1, 2, 2049, 64]}
+{"block_m": 512, "cell": "d64_wide_tile", "error": "block_m > 128 is only supported for head_dim 128", "rejected": true}
+{"block_m": null, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"block_m": 64, "cell": "numeric_float64", "cosine": 0.9999984673751213, "finite": true, "kwargs": {}, "relative_l2": 0.0017529788010286027, "sha256": "252b604abb4a22ada03958aab922be6df4da92779f8e5b8006f4c1139bab8164", "shape": [4, 32, 1024, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"block_m": 256, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {"prefetch_k_next": false, "prefetch_v": false}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.999998462360348, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.001755911914148739, "sha256": "d6ddb9ab21991f4ef73e38180164c54a2e985f3f83788e271b1315c7c80007c6", "shape": [4, 32, 1024, 128]}
+{"arm": "default", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"arm": "64T", "bitwise_identical_to_default": false, "cell": "width_equality", "max_abs_diff": 0.001953125, "shape": [4, 32, 1024, 128]}
+{"arm": "128T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"arm": "256T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"arm": "512T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"arm": "512pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"arm": "512pfF_pvF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"arm": "128pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"bitwise_identical_to_512pfF": true, "cell": "prefetch_v_equality", "max_abs_diff": 0.0, "shape": [4, 32, 1024, 128]}
+{"block_m": null, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"block_m": 64, "cell": "numeric_float64", "cosine": 0.9999984577118124, "finite": true, "kwargs": {}, "relative_l2": 0.0017600066770397812, "sha256": "882759fd9291108e0a6571fe0890b8d05f78184b8f9554c37d9e564ababcb34a", "shape": [4, 32, 2048, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"block_m": 256, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {"prefetch_k_next": false, "prefetch_v": false}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.999998454837896, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.0017615205694009781, "sha256": "913607e7317acbf45ca8cc2338ace810d4921bbffbb4e40ccb1bfb6b28f590d3", "shape": [4, 32, 2048, 128]}
+{"arm": "default", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"arm": "64T", "bitwise_identical_to_default": false, "cell": "width_equality", "max_abs_diff": 0.0009765625, "shape": [4, 32, 2048, 128]}
+{"arm": "128T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"arm": "256T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"arm": "512T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"arm": "512pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"arm": "512pfF_pvF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"arm": "128pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"bitwise_identical_to_512pfF": true, "cell": "prefetch_v_equality", "max_abs_diff": 0.0, "shape": [4, 32, 2048, 128]}
+{"block_m": null, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"block_m": 64, "cell": "numeric_float64", "cosine": 0.9999984704758151, "finite": true, "kwargs": {}, "relative_l2": 0.001751748159088198, "sha256": "349fd369d5e9bd3295326a70d6ff54e530cbe4f1d7fb123ced53ca1ef9b5d7be", "shape": [4, 32, 4096, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"block_m": 256, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {"prefetch_k_next": false, "prefetch_v": false}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.9999984696410649, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.001752282717013982, "sha256": "0c57ab08246cf66fed5f3185d2579dc359a2bf40341d24bf276b8b7149809906", "shape": [4, 32, 4096, 128]}
+{"arm": "default", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"arm": "64T", "bitwise_identical_to_default": false, "cell": "width_equality", "max_abs_diff": 0.0009765625, "shape": [4, 32, 4096, 128]}
+{"arm": "128T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"arm": "256T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"arm": "512T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"arm": "512pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"arm": "512pfF_pvF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"arm": "128pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"bitwise_identical_to_512pfF": true, "cell": "prefetch_v_equality", "max_abs_diff": 0.0, "shape": [4, 32, 4096, 128]}
+{"block_m": null, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"block_m": 64, "cell": "numeric_float64", "cosine": 0.9999984759163245, "finite": true, "kwargs": {}, "relative_l2": 0.0017465890219717562, "sha256": "7ff15f1307bf70885d183033b78cd200acc685470479ff86981b457c78fa71f1", "shape": [1, 2, 1089, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"block_m": 256, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"block_m": 512, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {"prefetch_k_next": false, "prefetch_v": false}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.9999984715082362, "finite": true, "kwargs": {"prefetch_k_next": false}, "relative_l2": 0.0017492020551528073, "sha256": "cf3deb3cde1bcb5db7e61e91bdc4e9277118f17bc585a7c8054cba3da6ef9e0d", "shape": [1, 2, 1089, 128]}
+{"arm": "default", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"arm": "64T", "bitwise_identical_to_default": false, "cell": "width_equality", "max_abs_diff": 0.0009765625, "shape": [1, 2, 1089, 128]}
+{"arm": "128T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"arm": "256T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"arm": "512T", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"arm": "512pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"arm": "512pfF_pvF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"arm": "128pfF", "bitwise_identical_to_default": true, "cell": "width_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"bitwise_identical_to_512pfF": true, "cell": "prefetch_v_equality", "max_abs_diff": 0.0, "shape": [1, 2, 1089, 128]}
+{"block_m": 128, "cell": "numeric_float64", "cosine": 0.9999984031917506, "finite": true, "kwargs": {}, "relative_l2": 0.0017880236497494423, "sha256": "80dc200c3daa0968b6b1b822eb11156ade4cf8d5710f2355a896f5b402108254", "shape": [1, 2, 2049, 64]}
+{"benchmark_sha256": "2b53a27c1543c151dd6bab2ad6f40f8d1dc24f56cbc3ef20d7ce6288e22f239f", "device_pci": "0000:83:00.0", "verify": "ok"}
