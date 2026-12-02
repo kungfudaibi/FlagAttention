@@ -36,7 +36,7 @@
 | 验收条件 | 证据位置 | 结果 |
 |---|---|---|
 | 仅 GCU 4 / PCI `0000:63:00.0`；每个进程显式绑定并校验 | 每个 side 进程内断言 `current_device()==4`、流设备 `gcu:4`、`efsmi -q -d PCIE` 解析出的 PCI | 通过 |
-| 起点 SHA 真实参与测量 | side 断言 `flag_attn.__file__` 在声明树内、HEAD==`825342b`、`src/tests/benchmark` diff 为空；每条原始行带 `sha`/`pci`/`pid` | 通过 |
+| 起点 SHA 真实参与测量 | 每个 side 进程以 `--expect-sha=<本进程冻结的 HEAD>` 启动并回报同一 SHA；父进程逐行校验（`_same_commit`/`_check_tree`），基线 `825342b` 只用于祖先+源码等价断言；每条原始行带 `sha`/`pci`/`pid` | 通过（见 §7.4） |
 | 批准的 noop-r2：同进程交错/反序、3 轮 × 5 事件样本、恢复 `JITFunction.run`、`skipped=136` | §3，`agent-results/raw/profilegla-0007-noop-r2.jsonl` | 通过（`skipped=136`，per-call 17） |
 | 从原始样本算 `kernel_side_ceiling = 1 - median(noop)/median(closure)` | §3.2，脚本 `--verify` 从 raw 重算，不读报告里的数 | 通过 |
 | 原始入口 `do_bench` 单样本行与事件样本分开 | §5.1（`ENTRY` 行，`n_samples_per_call=1`）与 §5.2（事件样本） | 通过 |
@@ -286,7 +286,7 @@ else:                                   verdict = WITHDRAW
 
 | 项 | 值 |
 |---|---|
-| SHA / 祖先 / `src,tests,benchmark` diff | `825342b` / True / 空 |
+| SHA / 祖先 / `src,tests,benchmark` diff | 测量提交 `f1c4fae`；基线 `825342b` 是其祖先、diff 为空 |
 | 设备 | gcu:4，PCI `0000:63:00.0` |
 | `skipped` / per-call | 136 / 17（每条 no-op 样本行） |
 | 官方闭包 / noop | 闭包 565.08–612.42 ms；noop 515.24–582.34 ms（离散 12%，远大于闭包臂） |
@@ -297,7 +297,9 @@ else:                                   verdict = WITHDRAW
 | 既有测试 | 1 failed / 32 passed，`PREEXISTING_ENV_FAILURE`（§7.2） |
 | 退出语义 | 打印 `VERIFY_PARTIAL` 并 **返回 2**（不是 0） |
 
-`--benchmark --original skip` 的一次运行（raw `ac577126…`，12 行）：`BENCHMARK_OK`，META 记录 `py_sha256=097e3ec4…`、`side_sha256=32f02f68…`；候选两遍的中位数见 §4 的表，`fastest_valid=default`、`above_noise=False`。
+**这些数字是测量提交 `f1c4fae` 上的结果；SHA 绑定修复（§7.4）之后，正式验收由调度器在新提交上重跑。**
+
+`--benchmark --original skip` 的一次运行（raw `ac577126…`，12 行）：`BENCHMARK_OK`。该 raw 的 META 写的是 `sha/head=825342b`、`py_sha256=097e3ec4…`，而当时实际执行的脚本是 `6e55a380…`、实际 HEAD 是 `f1c4fae`：**这一行的 SHA 与脚本哈希都不可作为溯源**，原因是修复前的 `cmd_benchmark` 把 `START_SHA` 直接当成 META 的 `sha`，并把「脚本哈希」在进程内算成另一份副本。修复后 META 写 `measured_sha`（冻结 HEAD）并另立 `baseline_sha`，且 `py_sha256` 每次由 `_sha256(Path(__file__))` 现算；`--selftest` 覆盖了该行为。候选两遍的中位数见 §4 的表，`fastest_valid=default`、`above_noise=False`。
 
 ### 7.2 既有测试：1 failed / 32 passed，且**不是本轮引入**
 
@@ -331,6 +333,64 @@ FileNotFoundError: '/tmp/gla008_default_fp16_32x64.pt'
 
 自测脚本即提交版本：`agent-results/profilegla-0007_side.py`、`agent-results/profilegla-0007_check.py`；其 sha256 写进 `--benchmark` 的 `META` 行。
 
+### 7.4 第一轮正式验收失败与只改检查器的修复
+
+第一次正式 `--verify`（`20261202T175625Z-53bd1c1d`，提交 `f1c4fae`）以退出码 1 失败，**六项设备实验全部跑完之后**死在候选筛查：
+
+```
+[verify] sha f1c4faef...  tree clean
+[verify] measured code equals 825342b: ancestor=True, src/tests/benchmark diff=empty
+...
+STDERR: FAIL: candidate default ran on f1c4faef901f7a8ffd8c7ebf9d06e14636782274
+```
+
+**根因（只此一处，且是检查器自身的缺陷）**：`profilegla-0007_check.py` 把**基线** `START_SHA=825342b` 同时当成了**每个子进程的期望 SHA**：
+
+- `side_call()` 里 `--expect-sha START_SHA`（旧 L189）；
+- `_screen_once()` 里 `if srow["sha"] != START_SHA: raise`（旧 L359）。
+
+于是当被测代码是基线的**后代**（`f1c4fae`，`src/tests/benchmark` 与基线逐字节相同）时，side 子进程按设计接受后代并如实回报 `f1c4fae`，父进程却拿它和 `825342b` 比，必然判"错"。`side.tree_identity` 的祖先+源码等价逻辑单独验证过：`f1c4fae` 是 `825342b` 的后代、两者的 `src/tests/benchmark` diff 为空。**这不是设备、数值或数据问题，六项实验的 raw 与判定不受影响。**
+
+修复把两个概念彻底分开：
+
+| 概念 | 变量 | 用途 |
+|---|---|---|
+| 本进程实际测量的提交 | `freeze_run_sha()` → `_FROZEN["sha"]`，启动时**只读一次** | 作为每个子进程的 `--expect-sha`；子进程回报的 SHA、TREE 行必须与之**严格相等**（`_same_commit` / `_check_tree`） |
+| 源码基线 | `START_SHA=825342b` | 只用于「祖先 + `src/tests/benchmark` diff 为空」的等价断言，以及纯净 worktree 复核 |
+
+顺带审计了**同类**（空集合上恒真 / 取空序列 / 把历史数据当本次）缺陷，一并收紧：
+
+| 位置 | 缺陷 | 现在 |
+|---|---|---|
+| `_screen_once` 数值门 | `bad = {… if not allclose}`，`compare` 为空时 `bad` 为空 → **静默通过** | 必须覆盖 `dq/dk/dv/dg` 四项，缺一即失败 |
+| `check_candidates` 排序 | `all(...)` 在空 `gains` 上恒真；`max(...)` 曾对空序列抛 `ValueError` | 每遍必须测满全部候选且含 `default`，否则失败；`stable_margin` 显式要求两遍 |
+| `bitwise_equal_to_default` | `bool(compare) and all(...)`，空 dict 为 False 但语义含糊 | 用 `LEAF_GRADS` 显式判定，缺项记 False（非空真） |
+| `census` 检查 | `set(census.values()) != {17}`：空 census 恒真；值为 dict 时抛 `TypeError` | 先判空、再逐项 `!= 17`、并核对恰好四个闭包 |
+| `other_arms` / `medians_ms` | 直接下标，缺字段抛 `KeyError`（未说明原因） | 先显式校验字段齐全，失败信息点名缺什么 |
+| 比率 | `1/ratio` 与 `median` 在 0 上未防护 | 先拒绝非正中位数与零比率 |
+| pytest 分类 | 非零退出但解析不到 `FAILED` 节点时返回空列表 | 直接失败，不把"解析不到"当成"没有失败" |
+| 打印的结论句 | "每个候选都逐位相等"是**写死**的 | 从实测 `rel_rms` 现算，不相等就点名 |
+| benchmark META | `sha` 写成 `START_SHA`（把本次冒充成基线） | `measured_sha`=冻结 HEAD，另立 `baseline_sha`，`py_sha256` 现算 |
+| `check_evidence` | 只记行数/哈希，历史 raw 的来源不明 | 逐行读 `sha`，标 `origin_shas` 与 `produced_by_measured_sha`；`/tmp` 两份 0006 raw 明确标为"在 `825342b` 上产生、在本次提交下重新分析" |
+
+**验证（CPU/mocked，不占设备；本轮按要求不再重跑昂贵矩阵）**：`--selftest` 已内置为检查器的一个模式，`/flagos/bin/python agent-results/profilegla-0007_check.py --selftest` 在设备机上 **28/28 通过**（同样不申请 GCU），覆盖：
+
+**原失败的逐字对照**（脚本 `/tmp` 侧、提交件 `agent-results/raw/profilegla-0007-sha-replay.txt`，sha256 `0827d201…`）：同一份输入（被测 HEAD 是基线的后代、子进程如实回报该 HEAD），
+
+| 检查器版本 | 结果 |
+|---|---|
+| 提交 `f1c4fae` 的旧版 | `SystemExit: FAIL: candidate default ran on a2935906…`（即归档失败原文的同一句） |
+| 本次修订 | `ACCEPTED; fastest = default` |
+
+（为便于复现，对照用的两个 SHA 是本地一次性 git 仓库的 `6159645…`/`a74bb73…` 形状等价物，不是 `825342b`/`f1c4fae` 本身；后者在真机上无法在不占用设备的情况下重放。）
+
+1. **不同 SHA 的负例**：子进程跑在基线上 / 跑在无关 SHA 上 / TREE 行报别的 SHA，三者都必须失败，且失败信息点名"不是本进程冻结的提交"；
+2. **数值门负例**：空 `compare`、缺 `dg`、`dk` 明显错，都必须失败；
+3. **普查/汇总负例**：空 census、部分 census、dict 值 census、缺 official 臂、零中位数，都必须失败且不抛 `TypeError`/`ZeroDivision`；
+4. **grad 归因负例**：缺字段、零 fresh 中位数；
+5. **端到端**：`cmd_verify` 在被测 HEAD 上返回 0 且 `payload.measured_sha==HEAD`、`start_sha==基线`、`measured_sha_equals_start=False`；子进程一旦回报基线，整个 `cmd_verify` 失败；
+6. **溯源**：历史 raw 保留自己的 SHA，无 SHA 的 raw 标为 "unrecorded"，不会被冒充成本次产物。
+
 ## 8. 未达成 / 未验证（诚实清单）
 
 1. **既有测试矩阵没有通过**：1 failed / 32 passed，失败节点在 `825342b` 纯净 worktree 上 33 s 内同样复现，属既有环境缺陷（缺未跟踪的 `.baseline-2ed` 对照树），本轮未修（§7.2）。
@@ -341,6 +401,7 @@ FileNotFoundError: '/tmp/gla008_default_fp16_32x64.pt'
 6. **`gln=0.1` 的 BF16/FP32 `shared_nan`** 仍未修（`o`、`dv`，256×64 还含 `dg/dk/dq`），是与性能无关的**既有**路由缺陷；本轮 raw 中 8 行 `ab_preexisting_nan_check` 记录它与 `2ed` 基线一致，因此不并入本轮性能结论。
 7. **no-op 臂的绝对时间不可解释**（跳过内核后张量内容是垃圾），只用于同轮相减。
 8. **主机负载未受控**。load1 在 26–31 之间波动，同一入口单样本可摆动 482–632 ms；所有 ≤8.9% 的差异都不应被当成结论。
+9. **SHA 绑定修复只做了 CPU/mocked 验证，没有在设备上重跑正式矩阵**。按本轮指令，设备矩阵由调度器在新提交上重跑；§7.4 的 28 项自测证明的是"检查器现在会拒绝错 SHA、空比较、部分普查"，**不是**"新提交上的六项实验数字"。上一轮六项实验的 raw 未重测，其来源 SHA 已在 §7.1/§7.4 标明为 `f1c4fae` 与 `825342b` 两种情况，不得混读。
 
 ## 9. 可证伪的后续假设（下一轮唯一推荐）
 
@@ -356,7 +417,9 @@ FileNotFoundError: '/tmp/gla008_default_fp16_32x64.pt'
 
 ## 10. 提交与复现
 
-本轮只提交：`agent-results/PROFILEGLA-0007.md`、`agent-results/profilegla-0007_check.py`、`agent-results/profilegla-0007_side.py`、`agent-results/raw/profilegla-0007-{noop,grad}-r2.jsonl`、`agent-results/raw/profilegla-0007-{screen,paired}.jsonl`、`agent-results/raw/profilegla-0007-verify.json`、`agent-results/raw/gla007_op_probe.json`、`agent-results/scripts/gla007_{op_probe,noop_counter_probe}.py`。未推送、未开 PR、未合并，未改动其它任务 workspace、调度器或生产配置。
+本轮只提交：`agent-results/PROFILEGLA-0007.md`、`agent-results/profilegla-0007_check.py`、`agent-results/profilegla-0007_side.py`、`agent-results/raw/profilegla-0007-{noop,grad}-r2.jsonl`、`agent-results/raw/profilegla-0007-{screen,paired}.jsonl`、`agent-results/raw/profilegla-0007-verify.json`、`agent-results/raw/profilegla-0007-sha-replay.txt`、`agent-results/raw/gla007_op_probe.json`、`agent-results/scripts/gla007_{op_probe,noop_counter_probe}.py`。未推送、未开 PR、未合并，未改动其它任务 workspace、调度器或生产配置。
+
+本轮**修复轮**的提交只改 `agent-results/profilegla-0007_check.py` 与本报告；`profilegla-0007_side.py` 未改（其 `tree_identity` 的祖先判定本来就是正确的），raw 未重测也未被覆盖（§7.4 已注明它们的来源 SHA）。
 
 ```bash
 # 设备与 SHA
@@ -383,12 +446,15 @@ TRITON_F32_DEFAULT=ieee PYTHONPATH=$PWD/src:$PWD:/opt/flagtree \
 # （分别前置 FLAGGEMS_ENFLAME_GLA_FUSED_EPILOGUE=1 / _FUSED_STATE_SCAN=1 /
 #   _KEEP_G_CUMSUM=1；第一个进程写 --ref，后面的读它做逐位比对）
 
-# 正式检查
+# 正式检查（--verify 自己冻结 HEAD，并把该 SHA 传给每个子进程）
 /flagos/bin/python agent-results/profilegla-0007_check.py --verify
 /flagos/bin/python agent-results/profilegla-0007_check.py --benchmark --original skip
+
+# 检查器自测：不需要 GCU、不跑 pytest，CPU 上验证 SHA 绑定与数值门（28 项）
+/flagos/bin/python agent-results/profilegla-0007_check.py --selftest
 ```
 
-`--benchmark` 的 `--original` 有三个取值：`auto`（默认，只在归档 raw 的 META 能对上本 SHA 时复用，否则现场测）、`live`（强制现场跑 36 格矩阵，约 50 min）、`skip`（不动矩阵；入口列改用 `--entry` 的同口径 `do_bench` 单样本，本报告用的是这一档）。归档的 `agent-results/raw/gla008_ab_full.jsonl` 是**多个 workspace、多轮**拼接的文件，其 META 里没有 SHA，因此不能作为本轮的可追溯证据——这也是把默认值设成 `auto` 而不是"直接复用"的原因。
+`--benchmark` 的 `--original` 有三个取值：`auto`（默认，只在归档 raw 的 META 能对上**本次冻结的 HEAD** 时复用，否则现场测）、`live`（强制现场跑 36 格矩阵，约 50 min）、`skip`（不动矩阵；入口列改用 `--entry` 的同口径 `do_bench` 单样本，本报告用的是这一档）。归档的 `agent-results/raw/gla008_ab_full.jsonl` 是**多个 workspace、多轮**拼接的文件，其 3 条 META 里 `sha` 全为 `null`，因此不能作为本轮的可追溯证据——`auto` 档现在会明确打印"未复用"及原因（旧版会拿 `START_SHA` 去比，把本次冒充成基线）。
 
 ## 11. 公开来源（仅作背景，不是 C200 证据）
 

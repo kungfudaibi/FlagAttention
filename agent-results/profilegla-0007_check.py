@@ -40,6 +40,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -60,6 +62,18 @@ HOST_DEVICE_INDEX = 4
 GLA_PREFIX = "FLAGGEMS_ENFLAME_GLA_"
 FUSED_SWITCH = "FLAGGEMS_ENFLAME_GLA_FUSED_EPILOGUE"
 START_SHA = "825342ba4bf8aa735993d1b91f13523bd55ec27e"
+# Leaf gradients every measured arm must reproduce; a comparison that does not
+# name all four is incomplete, not a pass.
+LEAF_GRADS = ("dq", "dk", "dv", "dg")
+ARM_NAMES = ("official_accumulate", "official_fresh", "aug_accumulate",
+             "aug_fresh")
+# The commit this process actually measures on, frozen exactly once at startup.
+# START_SHA above is the *baseline* whose source the measured tree must equal.
+# These are deliberately two variables: using START_SHA as the expected SHA of
+# each measurement is what made the first formal verify of this round reject its
+# own HEAD (20261202T175625Z-53bd1c1d), and no later comparison may repeat it.
+_FROZEN = {"sha": None}
+SHA_RE = re.compile(r"[0-9a-f]{40}")
 ROUNDS = int(os.environ.get("PROFILEGLA_ROUNDS", "3"))
 SAMPLES = int(os.environ.get("PROFILEGLA_SAMPLES", "5"))
 FIXED = dict(B=2, T=2048, H=16, K=512, V=512, dtype="bf16")
@@ -185,8 +199,50 @@ def _med(xs):
     return round(statistics.median(xs), 4)
 
 
+def _git(*args, cwd=None):
+    return subprocess.run(["git", "-C", str(cwd or ROOT), *args],
+                          capture_output=True, text=True, check=False)
+
+
+def freeze_run_sha():
+    """Capture the commit this process measures on -- once, for the whole run.
+
+    Every later expectation (``--expect-sha`` of each subprocess, the SHA each
+    subprocess reports back, the benchmark META) is bound to this value.  It is
+    captured before any measurement so a concurrent commit cannot make two arms
+    of one run disagree about which tree produced them.
+    """
+    got = _git("rev-parse", "HEAD")
+    sha = got.stdout.strip()
+    if got.returncode != 0 or not SHA_RE.fullmatch(sha):
+        raise SystemExit(f"FAIL: cannot read the commit being measured "
+                         f"(git rev-parse HEAD -> rc={got.returncode}, "
+                         f"{sha!r}, {got.stderr.strip()[:300]})")
+    _FROZEN["sha"] = sha
+    return sha
+
+
+def run_sha():
+    """The frozen commit, or a hard failure -- never a silent re-read."""
+    sha = _FROZEN["sha"]
+    if not sha:
+        raise SystemExit("FAIL: the measured commit was not frozen before use; "
+                         "freeze_run_sha() must run first")
+    return sha
+
+
+def _same_commit(got, expected, what):
+    """Reject a row whose ``sha`` is not exactly the expected commit."""
+    if got != expected:
+        raise SystemExit(f"FAIL: {what} ran on {got!r}, not the commit this "
+                         f"process froze ({expected})")
+
+
 def side_call(*args, extra_env=None, timeout=5400):
-    cmd = [PY, str(SIDE), "--tree", str(ROOT), "--expect-sha", START_SHA,
+    # --expect-sha is the commit this process measures on, not the baseline:
+    # the side harness then verifies that HEAD is either that commit or a
+    # descendant with identical src/tests/benchmark, and reports HEAD back.
+    cmd = [PY, str(SIDE), "--tree", str(ROOT), "--expect-sha", run_sha(),
            *args]
     r = _run(cmd, env=_clean_env(extra_env), timeout=timeout)
     rows = []
@@ -207,6 +263,30 @@ def _pick(rows, key, r, what):
     return got
 
 
+def _check_tree(rows, r, what):
+    """Every measurement must report the frozen commit as the tree it ran on.
+
+    The side harness emits a TREE row before doing any work, so this is the
+    earliest point at which a wrong tree (or a stale process) can be rejected.
+    """
+    tree = _pick(rows, "chunk_gla_sha256", r, f"{what} TREE identity")
+    _same_commit(tree.get("sha"), run_sha(), f"{what} TREE")
+    # The harness reports whether HEAD was exactly the expected SHA or merely a
+    # descendant with identical src/tests/benchmark.  Only the exact case is
+    # acceptable here: a descendant would mean the rows were produced on code
+    # this process did not freeze, and the two facts must not be conflated.
+    if "head_equals_expect" not in tree:
+        raise SystemExit(f"FAIL: {what} TREE row does not state whether HEAD "
+                         f"was exactly the frozen commit {run_sha()}; the row "
+                         f"is not usable as provenance ({sorted(tree)})")
+    if not tree["head_equals_expect"]:
+        raise SystemExit(f"FAIL: {what} ran on a descendant of the frozen "
+                         f"commit (HEAD {tree.get('sha')}, expected exactly "
+                         f"{run_sha()}, code_diff={tree.get('code_diff')!r}); "
+                         f"only an exact match is accepted")
+    return tree
+
+
 # --------------------------------------------------------------------------
 # the two approved experiments
 # --------------------------------------------------------------------------
@@ -218,6 +298,7 @@ def check_noop_ceiling(fh):
     exceeds the entry's measured run-to-run noise.
     """
     rows, r = side_call("--noop-r2", timeout=5400)
+    _check_tree(rows, r, "noop-r2")
     census_row = _pick(rows, "launches_per_step", r, "noop-r2 census")
     census = census_row["launches_per_step"]
     feasible = census_row.get("noop_feasible") or {}
@@ -233,11 +314,26 @@ def check_noop_ceiling(fh):
                          f"launches, not exactly 136 (17 x 8)")
     if per_call != [17.0]:
         raise SystemExit(f"FAIL: skipped-per-call is {per_call}, not 17")
-    if set(census.values()) != {17}:
-        raise SystemExit(f"FAIL: per-call launch census is {census}, not 17 "
-                         f"everywhere")
+    if not census:
+        raise SystemExit("FAIL: the launch census is empty -- nothing was "
+                         "counted, so '17 everywhere' cannot be asserted")
+    off = {k: v for k, v in census.items() if v != 17}
+    if off:
+        raise SystemExit(f"FAIL: per-call launch census is {off}, not 17 for "
+                         f"every closure ({census})")
+    if sorted(census) != sorted(ARM_NAMES):
+        raise SystemExit(f"FAIL: the census covers {sorted(census)}, not the "
+                         f"four closures {sorted(ARM_NAMES)}")
 
+    if "official_accumulate" not in summary:
+        raise SystemExit(f"FAIL: no official_accumulate arm in the summary "
+                         f"({sorted(summary)}); the verdict has no object")
     official = summary["official_accumulate"]
+    need = ("real_samples", "noop_samples", "round_ceiling_pct",
+            "sign_consistent_across_rounds")
+    absent = [k for k in need if k not in official]
+    if absent:
+        raise SystemExit(f"FAIL: official_accumulate summary lacks {absent}")
     total = official["real_samples"] + official["noop_samples"]
     if len(official["real_samples"]) != ROUNDS * SAMPLES:
         raise SystemExit(f"FAIL: {len(official['real_samples'])} real samples, "
@@ -245,6 +341,11 @@ def check_noop_ceiling(fh):
     if len(official["noop_samples"]) != ROUNDS * SAMPLES:
         raise SystemExit(f"FAIL: {len(official['noop_samples'])} noop samples, "
                          f"expected {ROUNDS * SAMPLES}")
+    # the ceiling is a ratio of two medians: a zero closure length would make
+    # it undefined rather than merely noisy
+    if _med(official["real_samples"]) <= 0 or _med(official["noop_samples"]) <= 0:
+        raise SystemExit(f"FAIL: non-positive arm median, ceiling undefined: "
+                         f"{official['real_samples']} / {official['noop_samples']}")
     ceiling = 1 - _med(official["noop_samples"]) / _med(official["real_samples"])
     ceiling_pct = round(100 * ceiling, 3)
     rounds_pct = official["round_ceiling_pct"]
@@ -291,13 +392,27 @@ def check_grad_attribution(fh):
     does not survive.
     """
     rows, r = side_call("--grad-r2", timeout=5400)
+    _check_tree(rows, r, "grad-r2")
     grad_o = {}
     for x in rows:
         if x.get("kind") == "GRAD_O":
             grad_o[x["arm"]] = x["grad_o"]
     summary = _pick(rows, "medians_ms", r, "grad-r2 summary")
+    need = ("accumulate_over_fresh", "accumulate_over_fresh_dense",
+            "medians_ms", "falsified", "do_contiguous_share_pct")
+    absent = [k for k in need if k not in summary]
+    if absent:
+        raise SystemExit(f"FAIL: grad-r2 summary lacks {absent}: {summary}")
+    if set(summary["medians_ms"]) != {"accumulate_sum", "fresh_sum"}:
+        raise SystemExit(f"FAIL: grad-r2 measured "
+                         f"{sorted(summary['medians_ms'])}, not both "
+                         f"accumulate_sum and fresh_sum")
     if set(grad_o) != {"sum", "dense"}:
         raise SystemExit(f"FAIL: grad-r2 did not record both arms: {grad_o}")
+    for arm in ("sum", "dense"):
+        for key in ("stride", "contiguous", "storage_bytes"):
+            if key not in grad_o[arm]:
+                raise SystemExit(f"FAIL: grad_o[{arm}] lacks {key}: {grad_o[arm]}")
     if grad_o["sum"]["stride"] != [0, 0, 0, 0]:
         raise SystemExit(f"FAIL: out.sum() no longer yields a stride-0 grad_o: "
                          f"{grad_o['sum']}")
@@ -306,6 +421,13 @@ def check_grad_attribution(fh):
                          f"{grad_o['dense']}")
     ratio = summary["accumulate_over_fresh"]
     dense_ratio = summary["accumulate_over_fresh_dense"]
+    fresh_ms = summary["medians_ms"]["fresh_sum"]
+    if not fresh_ms or fresh_ms <= 0:
+        raise SystemExit(f"FAIL: fresh-arm median is {fresh_ms!r}; the ratio "
+                         f"is undefined, not supportive")
+    if ratio is None or ratio <= 0:
+        raise SystemExit(f"FAIL: accumulate/fresh ratio is {ratio!r}: a "
+                         f"non-positive ratio cannot support the reading")
     ok = ratio >= 1.5 and 1 / ratio < 0.8
     print(f"[verify] grad attr: grad_o strides {grad_o['sum']['stride']} "
           f"(storage {grad_o['sum']['storage_bytes']} B) vs dense "
@@ -327,6 +449,7 @@ def check_grad_attribution(fh):
 
 def check_entry(fh):
     rows, r = side_call("--entry", timeout=3600)
+    _check_tree(rows, r, "entry")
     entry = _pick(rows, "fwd_bwd_ms_samples", r, "entry")
     if entry["n_samples_per_call"] != 1:
         raise SystemExit(f"FAIL: entry protocol changed: {entry}")
@@ -351,15 +474,21 @@ def _screen_once(tag, fh):
         rows, r = side_call("--screen", name, "--ref", ref, extra_env=extra,
                             timeout=3600)
         srow = _pick(rows, "samples_ms", r, f"screen {name}")
+        _check_tree(rows, r, f"screen {name}")
         flags = {k: v for k, v in srow["flags"].items()
                  if k != "TRITON_F32_DEFAULT"}
         if flags != extra:
             raise SystemExit(f"FAIL: candidate {name} ran with {flags}, not "
                              f"the requested {extra}")
-        if srow["sha"] != START_SHA:
-            raise SystemExit(f"FAIL: candidate {name} ran on {srow['sha']}")
+        _same_commit(srow.get("sha"), run_sha(), f"candidate {name}")
         if not srow["finite"]:
             raise SystemExit(f"FAIL: candidate {name} produced non-finite grads")
+        # A missing comparison must never read as "nothing was wrong": the row
+        # has to cover all four leaf gradients and every one must be allclose.
+        missing = [g for g in LEAF_GRADS if g not in srow["compare"]]
+        if missing:
+            raise SystemExit(f"FAIL: candidate {name} has no numeric comparison "
+                             f"for {missing} (got {sorted(srow['compare'])})")
         bad = {k: v for k, v in srow["compare"].items()
                if not v["allclose_bf16"]}
         if bad:
@@ -390,6 +519,17 @@ def check_candidates(fh):
     a = _screen_once("screenA", fh)
     b = _screen_once("screenB", fh)
 
+    # A vacuous ranking is not a pass: an empty or partial candidate set would
+    # make rank(...)[0] and all(...) below either crash or agree with nothing.
+    want = {name for name, _ in CANDIDATES}
+    for tag, res in (("A", a), ("B", b)):
+        if set(res) != want:
+            raise SystemExit(f"FAIL: pass {tag} measured {sorted(res)}, not "
+                             f"every candidate {sorted(want)}")
+        if "default" not in res:
+            raise SystemExit(f"FAIL: pass {tag} has no default dispatch to "
+                             f"compare against")
+
     def rank(res):
         return sorted((v["median_ms"], k) for k, v in res.items())
 
@@ -403,7 +543,8 @@ def check_candidates(fh):
     gains = {"A": rel(a[win_a]["median_ms"], a["default"]["median_ms"]),
              "B": rel(b[win_b]["median_ms"], b["default"]["median_ms"])}
     reproducible = win_a == win_b
-    stable_margin = all(g > MIN_CEILING_PCT for g in gains.values())
+    stable_margin = (reproducible and len(gains) == 2
+                     and all(g > MIN_CEILING_PCT for g in gains.values()))
     if reproducible and stable_margin:
         best = win_a
         gain = min(gains.values())
@@ -428,11 +569,15 @@ def check_candidates(fh):
     print(f"[verify] candidate ranking B: "
           + ", ".join(f"{x['name']}={x['median_ms']}" for x in ranks["B"]))
     print(f"[verify] {verdict}")
-    print("[verify] note: every candidate reproduces the default arm's leaf "
-          "gradients exactly (rel_rms 0.0 on dq/dk/dv/dg); only their timing "
-          "differs, and that difference is inside the noise floor")
     results = {}
     for name in a:
+        if name not in b:
+            raise SystemExit(f"FAIL: candidate {name} is missing from pass B "
+                             f"(pass A has {sorted(a)}, pass B has {sorted(b)})")
+        flat = {k: v["rel_rms"] for k, v in a[name]["compare"].items()}
+        missing = [g for g in LEAF_GRADS if g not in flat]
+        eq = None if name == "default" else (
+            False if missing else all(flat[g] == 0.0 for g in LEAF_GRADS))
         results[name] = {
             "passA_median_ms": a[name]["median_ms"],
             "passB_median_ms": b[name]["median_ms"],
@@ -441,17 +586,26 @@ def check_candidates(fh):
             "launches": a[name]["launches"],
             "samples_A": a[name]["samples_ms"],
             "samples_B": b[name]["samples_ms"],
-            "rel_rms": {k: v["rel_rms"] for k, v in a[name]["compare"].items()},
+            "rel_rms": flat,
             # "default" *is* the reference in pass A, so it has nothing to
             # compare against; None says that instead of a misleading False.
-            "bitwise_equal_to_default": (
-                None if name == "default" else
-                bool(a[name]["compare"]) and all(
-                    v["rel_rms"] == 0.0
-                    for v in a[name]["compare"].values())),
+            # For every other candidate all four leaf gradients must be
+            # present: an absent comparison is False, never vacuously True.
+            "compare_complete": not missing,
+            "bitwise_equal_to_default": eq,
             "flags": {k: v for k, v in a[name]["flags"].items()
                       if k != "TRITON_F32_DEFAULT"},
         }
+    # The exactness claim is read off the measured rows, not asserted: a
+    # candidate that is merely allclose still passed the numeric gate above,
+    # and saying "exactly" about it would be false.
+    not_eq = sorted(n for n, r in results.items()
+                    if r["bitwise_equal_to_default"] is False)
+    print(f"[verify] note: {len(results) - 1 - len(not_eq)}/{len(results) - 1} "
+          f"non-default candidates reproduce the default arm's leaf gradients "
+          f"with rel_rms 0.0 on dq/dk/dv/dg"
+          + (f"; not exact: {not_eq}" if not_eq else "")
+          + "; the timing difference is judged against the declared noise floor")
     return {"results": results, "rankings": ranks,
             "winner_A": win_a, "winner_B": win_b,
             "gains_vs_default_pct": {k: round(v, 3) for k, v in gains.items()},
@@ -474,6 +628,15 @@ def _pytest(tests, cwd=None, timeout=9000):
     errors = sorted({x.split("ERROR ", 1)[1].strip()
                      for x in r["stdout"].splitlines()
                      if x.startswith("ERROR ")})
+    if r["rc"] != 0 and not failed and not errors:
+        # A non-zero pytest exit with no parseable FAILED/ERROR node means the
+        # summary format changed or collection died before any test id was
+        # printed.  Silently returning empty lists would let check_tests treat
+        # it as "no failing nodes" and pass.
+        raise SystemExit(f"FAIL: pytest exited {r['rc']} but no FAILED/ERROR "
+                         f"node could be parsed, so the failure cannot be "
+                         f"classified:\n{r['stdout'][-4000:]}"
+                         f"{r['stderr'][-1500:]}")
     return r, tail, failed, errors
 
 
@@ -519,6 +682,9 @@ def check_tests():
         raise SystemExit(f"FAIL: cannot create a pristine worktree to classify "
                          f"the failure: {add['stderr'][-800:]}")
     nodes = [f for f in failed if "::" in f]
+    if not nodes:
+        raise SystemExit(f"FAIL: pytest rc={r['rc']} with failed={failed} but "
+                         f"no node id to re-run on the pristine baseline")
     sub, sub_tail, sub_failed, sub_errors = _pytest(nodes, cwd=work,
                                                     timeout=3600)
     same_nodes = sorted(sub_failed) == sorted(failed)
@@ -558,8 +724,34 @@ def check_tests():
     return out
 
 
+def _raw_origin_shas(path):
+    """Every ``sha`` a raw file's rows claim to have been produced on."""
+    seen = set()
+    for line in Path(path).read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            for key in ("sha", "measured_sha", "origin_sha"):
+                val = rec.get(key)
+                if isinstance(val, str) and SHA_RE.fullmatch(val):
+                    seen.add(val)
+    return sorted(seen)
+
+
 def check_evidence(fh):
-    """The round's raw artifacts must be present and hashed into the record."""
+    """The round's raw artifacts must be present and hashed into the record.
+
+    Each file is also labelled with the commit its own rows say produced it.
+    For the two /tmp controls that is the archived 0006 SHA, not the commit
+    being measured now: they are *reused inputs* to this round's re-analysis,
+    and the record says so instead of letting the reader assume otherwise.
+    """
+    measured = run_sha()
     out = {}
     for name, rel in (("noop_r2", "/tmp/PROFILEGLA-0006-noop-r2.jsonl"),
                       ("grad_r2", "/tmp/PROFILEGLA-0006-grad-r2.jsonl"),
@@ -569,11 +761,27 @@ def check_evidence(fh):
             out[name] = {"path": str(path), "present": False}
             continue
         lines = path.read_text().splitlines()
+        origins = _raw_origin_shas(path)
         out[name] = {"path": str(path), "present": True,
-                     "rows": len(lines), "sha256": _sha256(path)}
+                     "rows": len(lines), "sha256": _sha256(path),
+                     "origin_shas": origins,
+                     "produced_by_measured_sha": origins == [measured],
+                     "provenance": (
+                         "produced on the measured commit" if origins == [measured]
+                         else "historical: produced on "
+                              f"{', '.join(s[:7] for s in origins) or 'an unrecorded commit'}"
+                              f", re-analysed under this commit ({measured[:7]}); "
+                              "not evidence that the current commit emitted it")}
+        if origins and origins != [measured]:
+            print(f"[verify] {name}: historical raw from "
+                  f"{', '.join(s[:7] for s in origins)} (measured commit is "
+                  f"{measured[:7]}) -- labelled as reused input, not as this "
+                  f"run's output")
     print(f"[verify] raw evidence: " + ", ".join(
         f"{k}={'present' if v['present'] else 'MISSING'}"
-        f"({v.get('rows')} rows)" for k, v in out.items()))
+        f"({v.get('rows')} rows"
+        f"{', from ' + ','.join(s[:7] for s in v['origin_shas']) if v.get('origin_shas') else ''})"
+        for k, v in out.items()))
     return out
 
 
@@ -581,7 +789,11 @@ def cmd_verify(args):
     info = require_gcu4()
     check_scope_env()
     fh = None
-    head = _run(["git", "rev-parse", "HEAD"])["stdout"].strip()
+    # Freeze the measured commit *before* anything is read or run against the
+    # tree, so no later step can observe a different HEAD and no subprocess can
+    # be launched with a post-freeze SHA.  The branch/dirty probe is diagnostic
+    # only and deliberately does not feed any assertion.
+    head = freeze_run_sha()
     branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"])["stdout"].strip()
     dirty = _run(["git", "status", "--porcelain"])["stdout"].strip()
     print(f"[verify] sha {head}  branch {branch}  tree "
@@ -596,6 +808,11 @@ def cmd_verify(args):
                          f"diff={code_diff or 'empty'})")
     print(f"[verify] measured code equals {START_SHA[:7]}: ancestor=True, "
           f"src/tests/benchmark diff=empty")
+    # Two distinct facts, never conflated: the *measured* commit (frozen above,
+    # echoed back by every subprocess) and the *baseline* whose source it
+    # equals.  Historical raw below was produced on its own SHA, not on this one.
+    print(f"[verify] measured commit (frozen) {head}; baseline {START_SHA[:7]} "
+          f"is its ancestor with identical src/tests/benchmark")
     print(f"[verify] fixed workload {FIXED}  rounds={ROUNDS} samples={SAMPLES}")
 
     evidence = check_evidence(fh)
@@ -607,7 +824,12 @@ def cmd_verify(args):
 
     payload = {"device": info, "sha": head, "branch": branch, "dirty": dirty,
                "fixed": FIXED, "rounds": ROUNDS, "samples": SAMPLES,
-               "start_sha": START_SHA, "entry": entry, "noop_r2": noop,
+               "measured_sha": head, "start_sha": START_SHA,
+               "measured_sha_equals_start": head == START_SHA,
+               "sha_binding": "every subprocess was launched with "
+                              "--expect-sha=measured_sha and its reported sha "
+                              "was required to equal measured_sha",
+               "entry": entry, "noop_r2": noop,
                "grad_attribution": grad, "candidates": cands,
                "tests": tests, "raw_evidence": evidence,
                "claimed_band_pct": list(CLAIMED_CEILING_PCT),
@@ -636,9 +858,15 @@ def cmd_benchmark(args):
     if out.exists():
         out.unlink()
     fh = open(out, "a")
+    head = freeze_run_sha()
     _emit(fh, "META", {"script": "agent-results/profilegla-0007_check.py",
-                       "mode": "benchmark", "sha": START_SHA,
-                       "head": _run(["git", "rev-parse", "HEAD"])["stdout"].strip(),
+                       "mode": "benchmark", "sha": head, "head": head,
+                       "measured_sha": head,
+                       "baseline_sha": START_SHA,
+                       "sha_note": "sha/head/measured_sha are the frozen "
+                                   "commit this run measured; baseline_sha is "
+                                   "the source baseline it must equal, not the "
+                                   "origin of this raw",
                        "device": info, "fixed": FIXED, "rounds": ROUNDS,
                        "samples": SAMPLES,
                        "entry": "benchmark/test_chunk_gla_benchmark.py",
@@ -665,17 +893,39 @@ def cmd_benchmark(args):
     meta = RAW / "gla008_ab_full.jsonl.meta.jsonl"
     mode = args.original
     origin = {"mode": mode, "ran": False}
+    archive_metas = []
+    if raw.is_file() and meta.is_file():
+        archive_metas = [json.loads(x) for x in meta.read_text().splitlines()
+                         if x.strip()]
+    archive_shas = sorted({str(m.get("sha")) for m in archive_metas})
     if mode != "skip" and raw.is_file() and meta.is_file():
-        metas = [json.loads(x) for x in meta.read_text().splitlines() if x.strip()]
-        mine = [m for m in metas if m.get("sha") == START_SHA]
+        # Reuse is allowed only when a META line names *this measured commit*.
+        # The archived file is a concatenation of several rounds from several
+        # workspaces whose META lines carry sha=null; adopting it here would
+        # present historical numbers as this run's provenance, so it is not
+        # reused and the fact is recorded rather than papered over.
+        mine = [m for m in archive_metas if m.get("sha") == head]
         if mine and mode == "auto":
             origin = {"mode": mode, "ran": False, "reused_committed_raw": True,
                       "raw_sha256": _sha256(raw),
                       "rows": len(raw.read_text().splitlines()),
+                      "origin_sha": mine[-1].get("sha"),
                       "meta": mine[-1]}
             print(f"[benchmark] original entry reused: {origin['rows']} rows, "
                   f"sha256 {origin['raw_sha256'][:16]}..., META sha "
-                  f"{START_SHA[:7]}")
+                  f"{head[:7]} (matches the measured commit)")
+        elif mode == "auto":
+            origin["archive_not_reusable"] = {
+                "raw_sha256": _sha256(raw),
+                "rows": len(raw.read_text().splitlines()),
+                "meta_rows": len(archive_metas),
+                "meta_shas": archive_shas,
+                "reason": "no META line names the measured commit; the archive "
+                          "concatenates several workspaces/rounds and cannot be "
+                          "this run's provenance"}
+            print(f"[benchmark] archived A/B raw NOT reused: its "
+                  f"{len(archive_metas)} META line(s) name sha={archive_shas}, "
+                  f"not the measured {head[:7]}")
     if not origin.get("reused_committed_raw") and not origin.get("ran"):
         if mode == "skip":
             origin = {"mode": mode, "ran": False, "skipped_by_request": True,
@@ -687,11 +937,9 @@ def cmd_benchmark(args):
             print(f"[benchmark] original entry skipped by request; the entry "
                   f"column comes from --entry")
         else:
-            if raw.is_file() and meta.is_file() and mode == "auto":
-                print("[benchmark] archived A/B raw carries no META line for "
-                      f"{START_SHA[:7]} (it concatenates several rounds from "
-                      "several workspaces), so the entry is measured live "
-                      "instead of being cited")
+            if not origin.get("archive_not_reusable"):
+                print("[benchmark] archived A/B raw is absent; the entry is "
+                      "measured live instead of being cited")
             r = _run([PY, "agent-results/scripts/gla007_dtype_ab.py"],
                      env=_clean_env(), timeout=21600)
             tail = [x for x in r["stdout"].splitlines()
@@ -734,21 +982,340 @@ def cmd_benchmark(args):
     return 0
 
 
+# --------------------------------------------------------------------------
+# selftest: the SHA binding and the numeric gates, on CPU, with no device
+# --------------------------------------------------------------------------
+def cmd_selftest():
+    """Prove the checker rejects what it claims to reject.
+
+    No GCU, no torch, no pytest: every device-side helper is replaced by a mock
+    that returns rows shaped exactly like the harness emits.  Positives replay
+    the archived failure 20261202T175625Z-53bd1c1d (measured HEAD f1c4fae,
+    baseline 825342b) and must pass; negatives (a subprocess on the baseline,
+    an unrelated SHA, an empty or partial comparison, a partial census, a
+    zero-median arm) must fail with a specific message.
+    """
+    import tempfile
+
+    tmp = Path(tempfile.mkdtemp(prefix="pgla7-selftest-"))
+    repo = tmp / "tree"
+    repo.mkdir()
+    saved = (START_SHA, _FROZEN["sha"], CPU, VERIFY_OUT, BENCH_OUT)
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), *args],
+                              capture_output=True, text=True, check=False)
+
+    def need(*args):
+        got = git(*args)
+        if got.returncode != 0:
+            raise SystemExit(f"SELFTEST_FAIL: git {args}: {got.stderr}")
+        return got.stdout.strip()
+
+    checks = []
+
+    def check(name, ok, detail=""):
+        checks.append((name, bool(ok), str(detail)))
+        print(f"SELFTEST {'PASS' if ok else 'FAIL'}  {name}"
+              + (f"  [{str(detail)[:150]}]" if detail else ""))
+
+    def expect_fail(label, value, needle):
+        if isinstance(value, SystemExit):
+            check(label, needle in str(value),
+                  str(value).splitlines()[0][:150])
+        else:
+            check(label, False, "did not fail")
+
+    try:
+        need("init", "-q")
+        need("config", "user.email", "selftest@example.invalid")
+        need("config", "user.name", "selftest")
+        (repo / "src").mkdir()
+        (repo / "src/code.py").write_text("V = 1\n")
+        (repo / "tests").mkdir()
+        (repo / "tests/t.py").write_text("# t\n")
+        need("add", "-A")
+        need("commit", "-q", "-m", "baseline")
+        base = need("rev-parse", "HEAD")
+        (repo / "agent-results").mkdir()
+        (repo / "agent-results/note.md").write_text("round\n")
+        need("add", "-A")
+        need("commit", "-q", "-m", "round artifact")
+        head = need("rev-parse", "HEAD")
+
+        globals()["ROOT"] = repo
+        globals()["CPU"] = f"0-{max(0, (os.cpu_count() or 1) - 1)}"
+        globals()["START_SHA"] = base
+        _FROZEN["sha"] = None
+
+        # -- freeze semantics --------------------------------------------
+        try:
+            run_sha()
+            check("run_sha before freeze fails closed", False)
+        except SystemExit as exc:
+            check("run_sha before freeze fails closed", "not frozen" in str(exc),
+                  str(exc)[:100])
+        check("freeze_run_sha returns git HEAD", freeze_run_sha() == head, head[:12])
+
+        def tree_row(sha, head_equals=True):
+            return {"kind": "TREE", "sha": sha, "head_equals_expect": head_equals,
+                    "expect_sha": sha, "ancestor": True, "code_diff": "empty",
+                    "chunk_gla_sha256": "0" * 64, "chunk_h_sha256": "1" * 64,
+                    "utils_sha256": "2" * 64, "device": HOST_DEVICE_INDEX,
+                    "pci": EXPECTED_PCI}
+
+        def sample_row(sha, compare=None, finite=True):
+            if compare is None:
+                compare = {g: {"rel_rms": 0.0, "allclose_bf16": True}
+                           for g in LEAF_GRADS}
+            return {"kind": "SUMMARY", "mode": "screen", "sha": sha,
+                    "device": HOST_DEVICE_INDEX, "pci": EXPECTED_PCI,
+                    "flags": {}, "samples_ms": [580.0 + i * 0.1 for i in range(15)],
+                    "median_ms": 580.0, "launches": 17, "compare": compare,
+                    "finite": finite, "input_seed": 20261202}
+
+        flags_of = dict(CANDIDATES)
+
+        def make_side(sha, compare_map=None, tree_sha=None):
+            def side_call(*args, **kw):
+                name = args[1] if len(args) > 1 else "default"
+                row = sample_row(sha, compare=(compare_map or {}).get(name))
+                row["flags"] = dict(flags_of.get(name, {}))
+                return [tree_row(tree_sha or sha), row], {
+                    "rc": 0, "stdout": "", "stderr": "", "wall_s": 1.0,
+                    "cmd": list(args)}
+            return side_call
+
+        real_side = side_call
+
+        def run_candidates(sha, compare_map=None, tree_sha=None):
+            globals()["side_call"] = make_side(sha, compare_map, tree_sha)
+            try:
+                return check_candidates(None)
+            except SystemExit as exc:
+                return exc
+
+        # -- the archived failure, replayed ------------------------------
+        res = run_candidates(head)
+        check("archived failure replay: HEAD-descendant candidate passes",
+              not isinstance(res, SystemExit),
+              res if isinstance(res, SystemExit)
+              else f"fastest={res['fastest_valid']}")
+        check("both passes ran on the frozen commit",
+              not isinstance(res, SystemExit)
+              and res["results"]["default"]["launches"] == 17)
+
+        # -- different-SHA negatives -------------------------------------
+        expect_fail("candidate on the baseline SHA is rejected",
+                    run_candidates(base), "not the commit this process froze")
+        expect_fail("candidate on an unrelated SHA is rejected",
+                    run_candidates("0" * 40), "not the commit this process froze")
+        expect_fail("TREE row on a different SHA is rejected",
+                    run_candidates(head, tree_sha=base),
+                    "not the commit this process froze")
+
+        # -- numeric-gate negatives --------------------------------------
+        expect_fail("empty compare{} cannot pass",
+                    run_candidates(head, {"default": {}}),
+                    "no numeric comparison")
+        partial = {g: {"rel_rms": 0.0, "allclose_bf16": True}
+                   for g in ("dq", "dk", "dv")}
+        expect_fail("compare missing dg cannot pass",
+                    run_candidates(head, {"default": partial}),
+                    "no numeric comparison")
+        wrong = {g: {"rel_rms": 0.0, "allclose_bf16": True} for g in LEAF_GRADS}
+        wrong["dk"] = {"rel_rms": 0.4, "allclose_bf16": False}
+        expect_fail("a numerically wrong candidate is rejected",
+                    run_candidates(head, {"default": wrong}), "numerically wrong")
+
+        # -- census / summary negatives -----------------------------------
+        freeze_run_sha()
+        official = {"real_samples": [580.0] * (ROUNDS * SAMPLES),
+                    "noop_samples": [575.0] * (ROUNDS * SAMPLES),
+                    "round_ceiling_pct": [0.5, 0.6, 0.7],
+                    "sign_consistent_across_rounds": True}
+        arm = {k: dict(official, ceiling_pct=0.9, real_median_ms=580.0,
+                       noop_median_ms=575.0) for k in ARM_NAMES}
+        good = [tree_row(head),
+                {"kind": "CENSUS",
+                 "launches_per_step": {k: 17 for k in ARM_NAMES},
+                 "noop_feasible": {}, "skipped_per_step": {}},
+                {"kind": "SAMPLE", "arm": "noop", "skipped": 136,
+                 "skipped_per_call": 17.0},
+                {"kind": "SUMMARY", "arms": arm}]
+
+        def run_noop(rows):
+            globals()["side_call"] = lambda *a, **k: (
+                rows, {"rc": 0, "stdout": "", "stderr": "", "wall_s": 1.0,
+                       "cmd": []})
+            try:
+                return check_noop_ceiling(None)
+            except SystemExit as exc:
+                return exc
+
+        got = run_noop(good)
+        check("well-formed noop census passes", not isinstance(got, SystemExit),
+              got if isinstance(got, SystemExit) else got["verdict"])
+        d = json.loads(json.dumps(good))
+        d[1]["launches_per_step"] = {k: {"official_accumulate": 17}
+                                     for k in ARM_NAMES}
+        expect_fail("dict-valued census is rejected, not a TypeError",
+                    run_noop(d), "not 17")
+        d = json.loads(json.dumps(good))
+        d[1]["launches_per_step"] = {}
+        expect_fail("empty census cannot assert 17 everywhere",
+                    run_noop(d), "census is empty")
+        d = json.loads(json.dumps(good))
+        d[1]["launches_per_step"] = {"official_accumulate": 17}
+        expect_fail("partial census cannot assert 17 everywhere",
+                    run_noop(d), "not the four closures")
+        d = json.loads(json.dumps(good))
+        del d[3]["arms"]["official_accumulate"]
+        expect_fail("missing official arm is rejected", run_noop(d),
+                    "no official_accumulate")
+        d = json.loads(json.dumps(good))
+        d[3]["arms"]["official_accumulate"]["real_samples"] = [0.0] * (ROUNDS * SAMPLES)
+        expect_fail("zero-median closure is rejected", run_noop(d),
+                    "ceiling undefined")
+
+        # -- grad-attribution negatives -----------------------------------
+        def run_grad(summary):
+            rows = [tree_row(head),
+                    {"kind": "GRAD_O", "arm": "sum",
+                     "grad_o": {"stride": [0, 0, 0, 0], "contiguous": False,
+                                "storage_bytes": 8}},
+                    {"kind": "GRAD_O", "arm": "dense",
+                     "grad_o": {"stride": [2, 2048, 512], "contiguous": True,
+                                "storage_bytes": 1 << 21}},
+                    {"kind": "SUMMARY", **summary}]
+            globals()["side_call"] = lambda *a, **k: (
+                rows, {"rc": 0, "stdout": "", "stderr": "", "wall_s": 1.0,
+                       "cmd": []})
+            try:
+                return check_grad_attribution(None)
+            except SystemExit as exc:
+                return exc
+
+        sum_ok = {"medians_ms": {"accumulate_sum": 532.17, "fresh_sum": 184.98},
+                  "accumulate_over_fresh": 2.877,
+                  "accumulate_over_fresh_dense": 2.9,
+                  "falsified": False, "do_contiguous_share_pct": 3.1}
+        got = run_grad(sum_ok)
+        check("well-formed grad attribution passes",
+              not isinstance(got, SystemExit),
+              got if isinstance(got, SystemExit) else f"x{got['ratio']}")
+        expect_fail("missing summary key is rejected",
+                    run_grad({"medians_ms": {}}), "lacks")
+        expect_fail("zero fresh median is rejected, not ZeroDivision",
+                    run_grad(dict(sum_ok,
+                                  medians_ms={"accumulate_sum": 10.0,
+                                              "fresh_sum": 0.0},
+                                  accumulate_over_fresh=0.0)), "undefined")
+
+        # -- historical raw is labelled with its own SHA -------------------
+        real_evidence, saved_raw = check_evidence, globals()["RAW"]
+        rawdir = tmp / "rawdir"
+        rawdir.mkdir()
+        globals()["RAW"] = rawdir
+        (rawdir / "gla008_ab_full.jsonl").write_text(
+            json.dumps({"kind": "SAMPLE", "sha": base}) + "\n"
+            + json.dumps({"kind": "META", "sha": None}) + "\n")
+        ev = real_evidence(None)
+        check("historical raw keeps its own SHA, not the measured one",
+              ev["full_call_ab"]["origin_shas"] == [base]
+              and ev["full_call_ab"]["produced_by_measured_sha"] is False,
+              ev["full_call_ab"]["provenance"][:110])
+        (rawdir / "gla008_ab_full.jsonl").write_text(
+            json.dumps({"kind": "SAMPLE", "sha": None}) + "\n")
+        ev = real_evidence(None)
+        check("a raw row with no SHA is called unrecorded, not attributed",
+              ev["full_call_ab"]["origin_shas"] == []
+              and "unrecorded" in ev["full_call_ab"]["provenance"],
+              ev["full_call_ab"]["provenance"][:110])
+        globals()["RAW"] = saved_raw
+
+        # -- cmd_verify end to end ----------------------------------------
+        globals()["VERIFY_OUT"] = str(tmp / "verify.json")
+        globals()["require_gcu4"] = lambda: {"device": HOST_DEVICE_INDEX,
+                                             "pci": EXPECTED_PCI}
+        globals()["check_scope_env"] = lambda: None
+        globals()["check_tests"] = lambda: {"status": "PASS", "rc": 0}
+        globals()["check_evidence"] = lambda fh: {}
+        globals()["check_entry"] = lambda fh: {"entry": {}, "spread_pct": 1.0}
+        globals()["_check_tree"] = lambda *a, **k: {}
+        globals()["check_noop_ceiling"] = lambda fh: {"verdict": "WITHDRAW",
+                                                      "official_ceiling_pct": -2.09}
+        globals()["check_grad_attribution"] = lambda fh: {"ratio": 2.877}
+        globals()["side_call"] = make_side(head)
+        rc = cmd_verify(None)
+        payload = json.loads(Path(VERIFY_OUT).read_text())
+        check("cmd_verify on the measured HEAD returns 0", rc == 0, f"rc={rc}")
+        check("payload records measured_sha == frozen HEAD",
+              payload["measured_sha"] == head, payload["measured_sha"][:12])
+        check("payload keeps the baseline separate",
+              payload["start_sha"] == base
+              and payload["measured_sha_equals_start"] is False)
+        check("payload states the binding rule",
+              "expect-sha=measured_sha" in payload["sha_binding"])
+        globals()["side_call"] = make_side(base)
+        try:
+            cmd_verify(None)
+            check("cmd_verify rejects a subprocess on the baseline", False)
+        except SystemExit as exc:
+            check("cmd_verify rejects a subprocess on the baseline",
+                  "not the commit this process froze" in str(exc),
+                  str(exc)[:110])
+
+        # -- benchmark META provenance ------------------------------------
+        globals()["BENCH_OUT"] = str(tmp / "paired.jsonl")
+        globals()["check_candidates"] = lambda fh: {
+            "fastest_valid": "default", "gain_pct": 0.0, "above_noise": False,
+            "reproducible_winner": True, "winner_A": "default",
+            "winner_B": "default", "gains_vs_default_pct": {"A": 0.0, "B": 0.0},
+            "results": {"default": {"median_ms": 580.0, "passA_median_ms": 580.0,
+                                    "passB_median_ms": 581.0, "launches": 17,
+                                    "bitwise_equal_to_default": None}}}
+        cmd_benchmark(argparse.Namespace(original="skip"))
+        meta = json.loads(Path(BENCH_OUT).read_text().splitlines()[0])
+        check("benchmark META sha is the measured commit, not the baseline",
+              meta["sha"] == head and meta["baseline_sha"] == base,
+              f"sha={meta['sha'][:12]} baseline={meta['baseline_sha'][:12]}")
+        check("benchmark META says which is which",
+              "baseline_sha is the source baseline" in meta["sha_note"])
+
+        bad = [c for c in checks if not c[1]]
+        print(f"SELFTEST {'OK' if not bad else 'FAILED'}: "
+              f"{len(checks) - len(bad)}/{len(checks)} checks passed")
+        return 0 if not bad else 1
+    finally:
+        globals()["START_SHA"], globals()["CPU"] = saved[0], saved[2]
+        globals()["VERIFY_OUT"], globals()["BENCH_OUT"] = saved[3], saved[4]
+        globals()["ROOT"] = Path(__file__).resolve().parents[1]
+        globals()["side_call"] = real_side
+        _FROZEN["sha"] = saved[1]
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--benchmark", action="store_true")
+    ap.add_argument("--selftest", action="store_true",
+                    help="CPU/mocked checks of the SHA binding and the numeric "
+                         "gates; touches no GCU and runs no pytest")
     ap.add_argument("--original", choices=("auto", "live", "skip"),
                     default="auto",
                     help="how --benchmark treats the original 36-cell entry")
     args = ap.parse_args()
-    if args.verify and args.benchmark:
-        raise SystemExit("FAIL: choose one of --verify / --benchmark")
+    if sum((args.verify, args.benchmark, args.selftest)) > 1:
+        raise SystemExit("FAIL: choose one of --verify / --benchmark / --selftest")
+    if args.selftest:
+        return cmd_selftest()
     if args.verify:
         return cmd_verify(args)
     if args.benchmark:
         return cmd_benchmark(args)
-    ap.error("one of --verify / --benchmark is required")
+    ap.error("one of --verify / --benchmark / --selftest is required")
 
 
 if __name__ == "__main__":

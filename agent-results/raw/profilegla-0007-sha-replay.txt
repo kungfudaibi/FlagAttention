@@ -1,0 +1,30 @@
+========================================================================
+OLD (committed f1c4fae checker, as archived)
+------------------------------------------------------------------------
+RESULT: SystemExit -> FAIL: candidate default ran on a29359063f250f9ed166d69407c6add5e4e01e85
+
+========================================================================
+NEW (this revision)
+------------------------------------------------------------------------
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.9620728, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenA", "name": "default", "flags": {}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenA candidate default: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.9622443, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenA", "name": "fused_epilogue", "flags": {"FLAGGEMS_ENFLAME_GLA_FUSED_EPILOGUE": "1"}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenA candidate fused_epilogue: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.9623597, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenA", "name": "fused_state_scan", "flags": {"FLAGGEMS_ENFLAME_GLA_FUSED_STATE_SCAN": "1"}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenA candidate fused_state_scan: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.962449, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenA", "name": "keep_g_cumsum", "flags": {"FLAGGEMS_ENFLAME_GLA_KEEP_G_CUMSUM": "1"}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenA candidate keep_g_cumsum: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.9625566, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenB", "name": "default", "flags": {}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenB candidate default: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.9626331, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenB", "name": "fused_epilogue", "flags": {"FLAGGEMS_ENFLAME_GLA_FUSED_EPILOGUE": "1"}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenB candidate fused_epilogue: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.9627063, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenB", "name": "fused_state_scan", "flags": {"FLAGGEMS_ENFLAME_GLA_FUSED_STATE_SCAN": "1"}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenB candidate fused_state_scan: 580.0 ms, 17 launches, numeric PASS
+CANDIDATE {"kind": "CANDIDATE", "ts": 1796235724.962779, "pid": 3296336, "host_load": {"load1": 0.6, "load5": 0.84, "load15": 0.8}, "pass": "screenB", "name": "keep_g_cumsum", "flags": {"FLAGGEMS_ENFLAME_GLA_KEEP_G_CUMSUM": "1"}, "median_ms": 580.0, "launches": 17, "samples": [580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0, 580.0], "rel_rms": {"dq": 0.0, "dk": 0.0, "dv": 0.0, "dg": 0.0}}
+[verify] screenB candidate keep_g_cumsum: 580.0 ms, 17 launches, numeric PASS
+[verify] candidate ranking A: default=580.0, fused_epilogue=580.0, fused_state_scan=580.0, keep_g_cumsum=580.0
+[verify] candidate ranking B: default=580.0, fused_epilogue=580.0, fused_state_scan=580.0, keep_g_cumsum=580.0
+[verify] default is fastest in both passes, but by +0.000% / +0.000% versus the default -- inside the 8.9% noise floor, so it is not called faster; the default dispatch keeps the title
+[verify] note: 3/3 non-default candidates reproduce the default arm's leaf gradients with rel_rms 0.0 on dq/dk/dv/dg; the timing difference is judged against the declared noise floor
+RESULT: ACCEPTED; fastest = default
+
