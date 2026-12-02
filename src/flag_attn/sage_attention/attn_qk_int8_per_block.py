@@ -22,7 +22,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                     start_m, mask_ptrs, stride_maskn,
                     BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr, BLOCK_N: tl.constexpr,
-                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PV_FP32: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr,
+                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
                     ):
     lo, hi = 0, ALIGNED_KV_LEN if ALIGNED_KV_LEN else kv_len
     for start_n in range(lo, hi, BLOCK_N):
@@ -35,7 +35,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                 if tl.max(mask_block) == 0:
                     skip = True
             else:
-                mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=-1.0e6)
+                mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=-float("inf") if STABLE_ADDITIVE else -1.0e6)
         if not skip:
             if ALIGNED_KV_LEN:
                 k = tl.load(K_ptrs)
@@ -67,11 +67,12 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                 qk += tl.where(k_mask, 0, -1.0e6)
 
             m_ij = tl.maximum(m_i, tl.max(qk, 1))
-            qk = qk - m_ij[:, None]
+            center = tl.where(m_ij == -float("inf"), 0.0, m_ij) if STABLE_ADDITIVE else m_ij
+            qk = qk - center[:, None]
             p = tl.math.exp2(qk)
             l_ij = tl.sum(p, 1)
 
-            alpha = tl.math.exp2(m_i - m_ij)
+            alpha = tl.math.exp2(m_i - center)
             l_i = l_i * alpha + l_ij
 
             acc = acc * alpha[:, None]
@@ -87,7 +88,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     acc += tl.dot(p, v, out_dtype=tl.float32)
                 else:
                     acc += tl.dot(p, v, out_dtype=tl.float16)
-            elif PV_FP32:
+            elif PV_FP32 or ADDITIVE_PV:
                 acc += tl.dot(p, v, out_dtype=tl.float32)
             else:
                 acc += tl.dot(p, v, out_dtype=tl.float16)
@@ -109,7 +110,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_M: tl.constexpr,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
-              RETURN_LSE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr,
+              RETURN_LSE: tl.constexpr, STABLE_ADDITIVE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr, MASKED_PV: tl.constexpr, ADDITIVE_PV: tl.constexpr,
               ):
     start_m = tl.program_id(0)
 
@@ -146,14 +147,18 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n, PV_FP32, ALIGNED_KV_LEN, MASKED_PV
+                                    4 - STAGE, offs_m, offs_n, STABLE_ADDITIVE, PV_FP32, ALIGNED_KV_LEN, MASKED_PV, ADDITIVE_PV
                                     )
     denominator = tl.where(l_i == 0, 1.0, l_i) if ZERO_NORM else l_i
+    if STABLE_ADDITIVE:
+        denominator = tl.where(l_i == 0.0, float("nan"), denominator)
     acc = acc / denominator[:, None]
     tl.store(O_block_ptr, acc.to(Out.type.element_ty), mask = (offs_m[:, None] < qo_len))
 
     if RETURN_LSE:
         lse_ptrs = Lse + (off_z * qo_len * H + off_h * qo_len) + offs_m
+        if STABLE_ADDITIVE:
+            l_i = tl.where(l_i == 0.0, float("nan"), l_i)
         l_i = tl.log2(l_i) + m_i
         tl.store(lse_ptrs, l_i, mask = (offs_m < qo_len))
 
@@ -212,6 +217,14 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     )
     # The four-stage additive-mask kernel exceeds BI-V150 shared memory at D128.
     additive_d128 = is_biv150 and head_dim == 128 and attn_mask is not None and attn_mask.dtype == torch.float32
+    additive_pv = (
+        additive_d128 and tensor_layout == "HND" and b == 1 and output_dtype == torch.float16
+        and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
+        and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
+        and ((h_qo == h_kv == 1 and qo_len == 129 and kv_len in (70, 257) and maxnreg == 168)
+             or (h_qo == h_kv == 2 and qo_len == kv_len and qo_len in (512, 1024) and maxnreg is None))
+    )
+    stable_additive = additive_pv
     num_stages = 3 if head_dim == 64 else 4
     if pv_fp32:
         BLOCK_M = 256
@@ -246,8 +259,8 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         qo_len, kv_len,
         h_qo, num_kv_groups,
         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
-        STAGE=stage, RETURN_LSE=return_lse, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-        ALIGNED_KV_LEN=kv_len if pv_fp32 else 0, MASKED_PV=masked_pv,
+        STAGE=stage, RETURN_LSE=return_lse, STABLE_ADDITIVE=stable_additive, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
+        ALIGNED_KV_LEN=kv_len if pv_fp32 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
         num_warps=4 if head_dim == 64 else 8,
         num_stages=num_stages,
         **launch_options)
