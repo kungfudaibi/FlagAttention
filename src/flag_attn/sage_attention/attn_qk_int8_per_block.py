@@ -374,6 +374,10 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         and runtime.device.vendor_name == "iluvatar"
         and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM"
     )
+    small_pv = (is_biv150 and b == 1 and h_qo == 2 and h_kv in (1, 2) and qo_len == kv_len == 128
+                and head_dim == 64 and attn_mask is None and q.dtype == k.dtype == torch.int8
+                and v.dtype == output_dtype == torch.float16 and return_lse and maxnreg is None
+                and q.is_contiguous() and k.is_contiguous() and v.is_contiguous())
     partial_bool = (
         is_biv150 and tensor_layout == "HND" and b == h_qo == h_kv == 1
         and head_dim == 128 and qo_len == 129 and kv_len in (70, 257)
@@ -508,7 +512,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
             ROW_INV=(pv_fp32 and b == 4 and h_qo == h_kv == 32 and qo_len == kv_len and head_dim == 128 and qo_len in (1024, 2048) and output_dtype == torch.bfloat16 and not return_lse),
             INTERLEAVE_HEADS=interleave_heads and not is_q_tail,
-            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, RECTANGULAR=pv_fp32 and qo_len != kv_len, ALIGNED_Q_LOAD=((dynamic_aligned and qo_len == kv_len) or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, RECTANGULAR=pv_fp32 and qo_len != kv_len, ALIGNED_Q_LOAD=((dynamic_aligned and qo_len == kv_len) or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv or small_pv,
             RAGGED_KV_LEN=ragged_len,
             num_warps=4 if head_dim == 64 and not pv_fp32 else 8,
             num_stages=num_stages,
