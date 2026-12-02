@@ -182,3 +182,31 @@ def test_additive_mask_only_last_partial_tile_contributes(prefix_bias, last_bias
     torch.testing.assert_close(out, v[..., -1:, :], rtol=0, atol=0.002)
     atol = 0.25 if last_bias < -1e6 else 2e-5
     torch.testing.assert_close(lse, expected_lse, rtol=0, atol=atol)
+
+
+@pytest.mark.sage_attention
+@pytest.mark.skipif(
+    not (test_backend.runtime.device.vendor_name == "iluvatar" and test_backend.is_available()
+         and test_backend.get_device_name() == "Iluvatar BI-V150 OAM"),
+    reason="BI-V150 additive-mask online normalization regression",
+)
+@pytest.mark.parametrize("kv_len", [1, 2, 31, 63])
+def test_short_additive_mask_ignores_padding_for_rows_with_keys(kv_len):
+    q = torch.ones((1, 1, 2, 128), dtype=torch.float16, device=test_backend.device)
+    k = torch.ones((1, 1, kv_len, 128), dtype=q.dtype, device=q.device)
+    v = torch.zeros_like(k)
+    v[..., -1, :] = 3.0
+    mask = torch.full((1, 1, 2, kv_len), -2e6, dtype=torch.float32, device=q.device)
+    mask[..., 0, -1] = -1.95e6
+    mask[..., 1, :] = float("-inf")
+    q8, qs, k8, ks = per_block_int8(q, k)
+    out, lse = sage_attention(q8, k8, v, qs, ks, attn_mask=mask, return_lse=True)
+    q0 = q8[..., 0, :].float() * qs[..., :1]
+    last = k8[..., -1, :].float() * ks[..., -1:]
+    expected_lse = (q0 * last).sum(dim=-1) - 1.95e6
+    torch.testing.assert_close(out[..., 0, :], v[..., -1, :], rtol=0, atol=0.002)
+    torch.testing.assert_close(lse[..., 0], expected_lse, rtol=0, atol=0.25)
+    # Preserve the device's legacy result for a fully masked row in a partial K64 tile.
+    assert torch.count_nonzero(out[..., 1, :]).item() == 0
+    expected_empty_lse = torch.full_like(lse[..., 1], -1e6 + math.log2(64 - kv_len))
+    torch.testing.assert_close(lse[..., 1], expected_empty_lse, rtol=0, atol=0)
