@@ -376,7 +376,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     )
     small_pv = (is_biv150 and b == 1 and h_qo == 2 and h_kv in (1, 2) and qo_len == kv_len == 128
                 and head_dim == 64 and attn_mask is None and q.dtype == k.dtype == torch.int8
-                and v.dtype == output_dtype == torch.float16 and return_lse and maxnreg is None
+                and v.dtype == output_dtype == torch.float16 and maxnreg is None
                 and q.is_contiguous() and k.is_contiguous() and v.is_contiguous())
     partial_bool = (
         is_biv150 and tensor_layout == "HND" and b == h_qo == h_kv == 1
