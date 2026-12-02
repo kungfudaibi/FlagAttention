@@ -26,6 +26,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     ):
     lo, hi = 0, ALIGNED_KV_LEN if ALIGNED_KV_LEN else kv_len
     group: tl.constexpr = (
+        8 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (8 * BLOCK_N) == 0 else
         4 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (4 * BLOCK_N) == 0 else
         2 if PV_FP32 and BLOCK_M == 256 and ALIGNED_KV_LEN >= 1024 and ALIGNED_KV_LEN % (2 * BLOCK_N) == 0 else 1
     )
