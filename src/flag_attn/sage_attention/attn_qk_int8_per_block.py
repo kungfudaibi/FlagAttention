@@ -198,7 +198,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
         alpha = tl.math.exp2(m_i - next_m)
         weight = tl.math.exp2(score - next_m)
         l_i = l_i * alpha + weight
-        acc = acc * alpha[:, None] + weight.to(tl.float16).to(tl.float32)[:, None] * v_last.to(tl.float32)[None, :]
+        acc = tl.fma(weight.to(tl.float16).to(tl.float32)[:, None], v_last.to(tl.float32)[None, :], acc * alpha[:, None])
         m_i = next_m
     elif RAGGED_KV_LEN:
         remaining: tl.constexpr = RAGGED_KV_LEN - prefix
