@@ -184,7 +184,23 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
                                     4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix, MASKED_PV, ADDITIVE_PV
                                     )
-    if RAGGED_KV_LEN:
+    if RAGGED_KV_LEN and RAGGED_KV_LEN - prefix == 1:
+        # One real key contributes one score and one weighted value per query.
+        k_last = tl.load(K + off_z * stride_kz + (off_h // num_kv_groups) * stride_kh
+                         + prefix * stride_kn + offs_k)
+        v_last = tl.load(V + off_z * stride_vz + (off_h // num_kv_groups) * stride_vh
+                         + prefix * stride_vn + offs_k)
+        k_scale_last = tl.load(K_scale_ptr + prefix // 64)
+        q_row_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, q_scale_second)
+        score = tl.sum(q.to(tl.int32) * k_last[None, :].to(tl.int32), axis=1).to(tl.float32)
+        score *= q_row_scale * k_scale_last
+        next_m = tl.maximum(m_i, score)
+        alpha = tl.math.exp2(m_i - next_m)
+        weight = tl.math.exp2(score - next_m)
+        l_i = l_i * alpha + weight
+        acc = acc * alpha[:, None] + weight.to(tl.float16).to(tl.float32)[:, None] * v_last.to(tl.float32)[None, :]
+        m_i = next_m
+    elif RAGGED_KV_LEN:
         remaining: tl.constexpr = RAGGED_KV_LEN - prefix
         if remaining <= 64:
             tail_n: tl.constexpr = 16 if remaining <= 16 else 32 if remaining <= 32 else 64
