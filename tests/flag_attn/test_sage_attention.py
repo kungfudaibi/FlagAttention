@@ -260,3 +260,32 @@ def test_q256_accepts_contiguous_storage_offset(operand, length):
         qs, ks, output_dtype=torch.bfloat16,
     )
     assert torch.equal(actual, expected)
+
+
+@pytest.mark.sage_attention
+@pytest.mark.skipif(
+    not (test_backend.runtime.device.vendor_name == "iluvatar" and test_backend.is_available()
+         and test_backend.get_device_name() == "Iluvatar BI-V150 OAM"),
+    reason="BI-V150 SAGE mask broadcast regression",
+)
+@pytest.mark.parametrize("mask_prefix", [(1, 2), (2, 1), (1, 1)])
+@pytest.mark.parametrize("mask_kind", ["bool", "additive"])
+def test_forward_broadcasts_attention_mask(mask_prefix, mask_kind):
+    torch.manual_seed(20261203)
+    q = torch.randn(2, 2, 64, 64, device=test_backend.device, dtype=torch.float16)
+    k = torch.randn(2, 1, 128, 64, device=test_backend.device, dtype=torch.float16)
+    v = torch.randn_like(k)
+    q8, qs, k8, ks = per_block_int8(q, k)
+    mask = torch.randn(*mask_prefix, 64, 128, device=q.device)
+    if mask_kind == "bool":
+        mask = mask > 0
+        mask[..., 0] = True
+
+    actual, lse = sage_attention(q8, k8, v, qs, ks, attn_mask=mask, return_lse=True)
+    expanded = mask.expand(2, 2, 64, 128)
+    explicit, explicit_lse = sage_attention(q8, k8, v, qs, ks, attn_mask=expanded, return_lse=True)
+    expected, expected_lse = _reference(q8, k8, v, qs, ks, "HND", expanded)
+    torch.testing.assert_close(actual, explicit, rtol=0, atol=0)
+    torch.testing.assert_close(lse, explicit_lse, rtol=0, atol=0)
+    torch.testing.assert_close(actual.float(), expected, rtol=2e-2, atol=2e-2)
+    torch.testing.assert_close(lse, expected_lse, rtol=2e-2, atol=2e-2)
