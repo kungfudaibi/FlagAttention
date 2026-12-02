@@ -364,6 +364,11 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         raise ValueError(f"tensor_layout {tensor_layout} not supported")
 
     if attn_mask is not None:
+        mask_shape = (b, h_qo, qo_len, kv_len)
+        if attn_mask.shape != mask_shape:
+            if attn_mask.ndim != 4:
+                raise ValueError('attention mask must have four dimensions [B, H, Q, K]')
+            attn_mask = attn_mask.expand(mask_shape)
         stride_bz_mask, stride_h_mask, stride_m_mask, stride_n_mask = attn_mask.stride(0), attn_mask.stride(1), attn_mask.stride(2), attn_mask.stride(3)
     else:
         stride_bz_mask, stride_h_mask, stride_m_mask, stride_n_mask = 0, 0, 0, 0
