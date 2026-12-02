@@ -381,7 +381,8 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         and maxnreg is None
     )
     pv_fp32 = (
-        is_biv150 and tensor_layout == "HND" and q.shape == k.shape == v.shape
+        is_biv150 and tensor_layout == "HND" and k.shape == v.shape
+        and k.shape == (b, h_kv, qo_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
         and 1 <= b <= 4 and h_qo == 32
         and ((head_dim == 128 and 512 <= qo_len <= 32768)
              or (head_dim == 64 and qo_len in (1024, 2048, 4096)))

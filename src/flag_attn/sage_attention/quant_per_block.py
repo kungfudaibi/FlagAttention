@@ -73,15 +73,21 @@ def _quant_block(Input, Output, Scale, head, block, length,
 
 @triton.jit
 def _quant_qk(Q, K, Q8, K8, QS, KS, sm_scale, T, C: tl.constexpr, STATIC_T: tl.constexpr,
-              Q_FULL: tl.constexpr, K_FULL: tl.constexpr):
+              Q_FULL: tl.constexpr, K_FULL: tl.constexpr, Q_PER_KV: tl.constexpr = 1):
     length = STATIC_T if STATIC_T else T
     block = tl.program_id(0)
     head = tl.program_id(1)
     q_blocks = tl.cdiv(length, 128)
-    if block < q_blocks:
-        _quant_block(Q, Q8, QS, head, block, length, sm_scale, C, 128, Q_FULL)
+    first_k = Q_PER_KV * q_blocks
+    if block < first_k:
+        if Q_PER_KV == 1:
+            q_head, q_block = head, block
+        else:
+            q_head = head * Q_PER_KV + block // q_blocks
+            q_block = block % q_blocks
+        _quant_block(Q, Q8, QS, q_head, q_block, length, sm_scale, C, 128, Q_FULL)
     else:
-        _quant_block(K, K8, KS, head, block - q_blocks, length, 1.0, C, 64, K_FULL)
+        _quant_block(K, K8, KS, head, block - first_k, length, 1.0, C, 64, K_FULL)
 
 
 def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layout="HND"):
@@ -117,7 +123,8 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
         sm_scale = head_dim**-0.5
 
     if (tensor_layout == "HND" and km is None and BLKQ == 128 and BLKK == 64
-            and q.shape == k.shape and 1 <= b <= 4 and h_qo == 32
+            and k.shape == (b, h_kv, qo_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
+            and 1 <= b <= 4 and h_qo == 32
             and ((head_dim == 128 and 512 <= qo_len <= 32768)
                  or (head_dim == 64 and qo_len in (1024, 2048, 4096)))
             and q.dtype == k.dtype == torch.float16
@@ -125,10 +132,11 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
             and q.is_contiguous() and k.is_contiguous()):
         from flag_attn import runtime
         if runtime.device.vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
-            grid = (triton.cdiv(qo_len, 128) + triton.cdiv(kv_len, 64), b * h_qo)
+            q_per_kv = h_qo // h_kv
+            grid = (q_per_kv * triton.cdiv(qo_len, 128) + triton.cdiv(kv_len, 64), b * h_kv)
             _quant_qk[grid](q, k, q_int8, k_int8, q_scale, k_scale,
                             sm_scale * 1.44269504, T=qo_len, C=head_dim, STATIC_T=qo_len if qo_len <= 4096 or qo_len % 128 else 0,
-                            Q_FULL=qo_len % 128 == 0, K_FULL=qo_len % 64 == 0,
+                            Q_FULL=qo_len % 128 == 0, K_FULL=qo_len % 64 == 0, Q_PER_KV=q_per_kv,
                             num_warps=16 if qo_len <= 1024 and qo_len % 128 == 0 else 8)
             return q_int8, q_scale, k_int8, k_scale
 
