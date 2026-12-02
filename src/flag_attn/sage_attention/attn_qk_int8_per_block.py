@@ -384,7 +384,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         is_biv150 and tensor_layout == "HND" and k.shape == v.shape
         and k.shape == (b, h_kv, kv_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
         and 1 <= b <= 4 and h_qo == 32
-        and ((qo_len == kv_len and head_dim in (64, 128) and 512 <= qo_len <= 32768)
+        and ((qo_len == kv_len and head_dim in (64, 128) and 128 <= qo_len <= 32768)
              or (qo_len != kv_len and head_dim == 128 and 256 <= min(qo_len, kv_len)
                  and max(qo_len, kv_len) <= 32768))
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
@@ -454,7 +454,9 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     if pv_fp32 and (0 < q_remainder <= 128 or
                     (head_dim == 128 and qo_len > 4096 and q_remainder > 130 and q.data_ptr() % 64 == 0)):
         tail_block = max(16, triton.next_power_of_2(q_remainder))
-        launches = [((qo_len // 256, h_qo, b), 256, False), ((1, h_qo, b), tail_block, True)]
+        launches = [((1, h_qo, b), tail_block, True)]
+        if qo_len >= 256:
+            launches.insert(0, ((qo_len // 256, h_qo, b), 256, False))
 
     dynamic_aligned = pv_fp32 and kv_len % 1024 == 0
     aligned_kv_len = kv_len if pv_fp32 and kv_len % 128 == 0 else 0
