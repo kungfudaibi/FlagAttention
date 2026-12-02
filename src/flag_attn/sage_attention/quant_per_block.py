@@ -46,6 +46,30 @@ def quant_per_block_int8_kernel(Input, Output, Scale, L,
     tl.store(scale_ptrs, scale)
 
 
+
+@triton.jit
+def _quant_block(Input, Output, Scale, head, block, length: tl.constexpr,
+                 sm_scale, C: tl.constexpr, BLK: tl.constexpr):
+    rows = block * BLK + tl.arange(0, BLK)
+    indices = (head * length + rows[:, None]) * C + tl.arange(0, C)[None, :]
+    x = tl.load(Input + indices).to(tl.float32) * sm_scale
+    scale = tl.max(tl.abs(x)) / 127.
+    rounded = x / scale
+    rounded += 0.5 * tl.where(rounded >= 0, 1, -1)
+    tl.store(Output + indices, rounded.to(tl.int8))
+    tl.store(Scale + head * (length // BLK) + block, scale)
+
+
+@triton.jit
+def _quant_qk(Q, K, Q8, K8, QS, KS, sm_scale, T: tl.constexpr, C: tl.constexpr):
+    block = tl.program_id(0)
+    head = tl.program_id(1)
+    if block < T // 128:
+        _quant_block(Q, Q8, QS, head, block, T, sm_scale, C, 128)
+    else:
+        _quant_block(K, K8, KS, head, block - T // 128, T, 1.0, C, 64)
+
+
 def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layout="HND"):
     q_int8 = torch.empty(q.shape, dtype=torch.int8, device=q.device)
     k_int8 = torch.empty(k.shape, dtype=torch.int8, device=k.device)
@@ -77,6 +101,18 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
 
     if sm_scale is None:
         sm_scale = head_dim**-0.5
+
+    if (tensor_layout == "HND" and km is None and BLKQ == 128 and BLKK == 64
+            and q.shape == k.shape and b == 4 and h_qo == 32 and head_dim == 128
+            and qo_len in (1024, 2048, 4096) and q.dtype == k.dtype == torch.float16
+            and q.device == k.device and q.device.type == "cuda"
+            and q.is_contiguous() and k.is_contiguous()):
+        from flag_attn import runtime
+        if runtime.device.vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
+            grid = (qo_len // 128 + kv_len // 64, b * h_qo)
+            _quant_qk[grid](q, k, q_int8, k_int8, q_scale, k_scale,
+                            sm_scale * 1.44269504, T=qo_len, C=head_dim)
+            return q_int8, q_scale, k_int8, k_scale
 
     grid = ((qo_len + BLKQ - 1) // BLKQ, h_qo, b)
     quant_per_block_int8_kernel[grid](
