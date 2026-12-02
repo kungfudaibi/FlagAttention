@@ -664,8 +664,16 @@ def cmd_verify(args):
     branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"])["stdout"].strip()
     print(f"[verify] sha {sha}  branch {branch}")
     print(f"[verify] working tree {'clean' if not dirty else 'dirty: ' + dirty}")
-    if sha != CANDIDATE_SHA:
-        raise SystemExit(f"FAIL: HEAD {sha} != {CANDIDATE_SHA}")
+    code_diff = _run(["git", "diff", "--stat", CANDIDATE_SHA, "HEAD", "--",
+                      "src", "tests", "benchmark"])["stdout"].strip()
+    ancestor = _run(["git", "merge-base", "--is-ancestor", CANDIDATE_SHA,
+                     "HEAD"])["rc"] == 0
+    same_code = ancestor and not code_diff
+    print(f"[verify] measured code equals {CANDIDATE_SHA[:7]}: ancestor={ancestor} "
+          f"src/tests/benchmark diff={'empty' if not code_diff else code_diff}")
+    if not same_code:
+        raise SystemExit(f"FAIL: HEAD {sha} does not contain {CANDIDATE_SHA} "
+                         f"with identical src/tests/benchmark")
     default_off = check_default_off()
     wiring = check_env_wires_switch()
     sites = check_no_call_site()
@@ -678,7 +686,9 @@ def cmd_verify(args):
     xsha = check_three_column_numeric(t)
     prior = check_prior_0004()
     tests = check_tests()
-    out = {"device": info, "sha": sha, "fixed": FIXED, "bitwise": same,
+    out = {"device": info, "sha": sha, "candidate_sha": CANDIDATE_SHA,
+           "code_matches_candidate": same_code, "fixed": FIXED,
+           "bitwise": same,
            "loss": numeric, "three_columns": xsha, "trees": trees,
            "prior_0004": prior, "dispatch": dispatch, "dot_sum_sites": sites,
            "default_off": default_off, "wiring": wiring,
