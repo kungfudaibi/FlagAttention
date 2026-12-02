@@ -48,11 +48,11 @@ def quant_per_block_int8_kernel(Input, Output, Scale, L,
 
 
 @triton.jit
-def _quant_block(Input, Output, Scale, head, block, length: tl.constexpr,
-                 sm_scale, C: tl.constexpr, BLK: tl.constexpr):
+def _quant_block(Input, Output, Scale, head, block, length,
+                 sm_scale, C: tl.constexpr, BLK: tl.constexpr, full_blocks: tl.constexpr):
     rows = block * BLK + tl.arange(0, BLK)
     indices = (head * length + rows[:, None]) * C + tl.arange(0, C)[None, :]
-    if length % BLK == 0:
+    if full_blocks:
         x = tl.load(Input + indices)
     elif block < length // BLK:
         x = tl.load(Input + indices)
@@ -62,7 +62,7 @@ def _quant_block(Input, Output, Scale, head, block, length: tl.constexpr,
     scale = tl.max(tl.abs(x)) / 127.
     rounded = x / scale
     rounded += 0.5 * tl.where(rounded >= 0, 1, -1)
-    if length % BLK == 0:
+    if full_blocks:
         tl.store(Output + indices, rounded.to(tl.int8))
     elif block < length // BLK:
         tl.store(Output + indices, rounded.to(tl.int8))
@@ -72,14 +72,16 @@ def _quant_block(Input, Output, Scale, head, block, length: tl.constexpr,
 
 
 @triton.jit
-def _quant_qk(Q, K, Q8, K8, QS, KS, sm_scale, T: tl.constexpr, C: tl.constexpr):
+def _quant_qk(Q, K, Q8, K8, QS, KS, sm_scale, T, C: tl.constexpr, STATIC_T: tl.constexpr,
+              Q_FULL: tl.constexpr, K_FULL: tl.constexpr):
+    length = STATIC_T if STATIC_T else T
     block = tl.program_id(0)
     head = tl.program_id(1)
-    q_blocks = tl.cdiv(T, 128)
+    q_blocks = tl.cdiv(length, 128)
     if block < q_blocks:
-        _quant_block(Q, Q8, QS, head, block, T, sm_scale, C, 128)
+        _quant_block(Q, Q8, QS, head, block, length, sm_scale, C, 128, Q_FULL)
     else:
-        _quant_block(K, K8, KS, head, block - q_blocks, T, 1.0, C, 64)
+        _quant_block(K, K8, KS, head, block - q_blocks, length, 1.0, C, 64, K_FULL)
 
 
 def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layout="HND"):
@@ -123,7 +125,9 @@ def per_block_int8(q, k, km=None, BLKQ=128, BLKK=64, sm_scale=None, tensor_layou
         if runtime.device.vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
             grid = (triton.cdiv(qo_len, 128) + triton.cdiv(kv_len, 64), b * h_qo)
             _quant_qk[grid](q, k, q_int8, k_int8, q_scale, k_scale,
-                            sm_scale * 1.44269504, T=qo_len, C=head_dim, num_warps=16 if qo_len <= 1024 and qo_len % 128 == 0 else 8)
+                            sm_scale * 1.44269504, T=qo_len, C=head_dim, STATIC_T=qo_len if qo_len <= 4096 or qo_len % 128 else 0,
+                            Q_FULL=qo_len % 128 == 0, K_FULL=qo_len % 64 == 0,
+                            num_warps=16 if qo_len <= 1024 and qo_len % 128 == 0 else 8)
             return q_int8, q_scale, k_int8, k_scale
 
     grid = ((qo_len + BLKQ - 1) // BLKQ, h_qo, b)
