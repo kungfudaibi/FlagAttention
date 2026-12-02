@@ -22,9 +22,9 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
                     K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                     start_m, mask_ptrs, stride_maskn,
                     BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr, BLOCK_N: tl.constexpr,
-                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PV_FP32: tl.constexpr,
+                    STAGE: tl.constexpr, offs_m: tl.constexpr, offs_n: tl.constexpr, PV_FP32: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr,
                     ):
-    lo, hi = 0, kv_len
+    lo, hi = 0, ALIGNED_KV_LEN if ALIGNED_KV_LEN else kv_len
     for start_n in range(lo, hi, BLOCK_N):
         start_n = tl.multiple_of(start_n, BLOCK_N)
         mask_block = None
@@ -37,11 +37,17 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
             else:
                 mask_block = tl.load(mask_ptrs + start_n * stride_maskn, mask=(offs_m[:, None] < qo_len) & (offs_n[None, :] < kv_len - start_n), other=-1.0e6)
         if not skip:
-            k_mask = offs_n[None, :] < (kv_len - start_n)
-            k = tl.load(K_ptrs, mask=k_mask)
+            if ALIGNED_KV_LEN:
+                k = tl.load(K_ptrs)
+            else:
+                k_mask = offs_n[None, :] < (kv_len - start_n)
+                k = tl.load(K_ptrs, mask=k_mask)
             k_scale = tl.load(K_scale_ptr)
             if BLOCK_N == 128:
-                right_scale = tl.load(K_scale_ptr + 1, mask=start_n + 64 < kv_len, other=1.0)
+                if ALIGNED_KV_LEN:
+                    right_scale = tl.load(K_scale_ptr + 1)
+                else:
+                    right_scale = tl.load(K_scale_ptr + 1, mask=start_n + 64 < kv_len, other=1.0)
                 k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
 
             qk = tl.dot(q, k).to(tl.float32) * (q_scale * k_scale)
@@ -51,7 +57,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
                     qk = qk + tl.where(mask_block, 0, -1.0e6)
                 else:
                     qk = qk + mask_block
-            else:
+            elif not ALIGNED_KV_LEN:
                 qk += tl.where(k_mask, 0, -1.0e6)
 
             m_ij = tl.maximum(m_i, tl.max(qk, 1))
@@ -64,7 +70,10 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
 
             acc = acc * alpha[:, None]
 
-            v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
+            if ALIGNED_KV_LEN:
+                v = tl.load(V_ptrs)
+            else:
+                v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
             p = p.to(tl.float16)
 
             if PV_FP32:
@@ -89,7 +98,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
               BLOCK_M: tl.constexpr,
               BLOCK_N: tl.constexpr,
               STAGE: tl.constexpr,
-              RETURN_LSE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr,
+              RETURN_LSE: tl.constexpr, PV_FP32: tl.constexpr, ZERO_NORM: tl.constexpr, ALIGNED_KV_LEN: tl.constexpr,
               ):
     start_m = tl.program_id(0)
 
@@ -122,7 +131,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n, PV_FP32
+                                    4 - STAGE, offs_m, offs_n, PV_FP32, ALIGNED_KV_LEN
                                     )
     denominator = tl.where(l_i == 0, 1.0, l_i) if ZERO_NORM else l_i
     acc = acc / denominator[:, None]
@@ -214,6 +223,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         h_qo, num_kv_groups,
         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
         STAGE=stage, RETURN_LSE=return_lse, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
+        ALIGNED_KV_LEN=kv_len if pv_fp32 else 0,
         num_warps=4 if head_dim == 64 else 8,
         num_stages=num_stages,
         **launch_options)
