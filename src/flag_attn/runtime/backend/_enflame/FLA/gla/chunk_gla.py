@@ -2018,6 +2018,7 @@ def chunk_gla_fwd(
     cu_seqlens: torch.Tensor | None = None,
     chunk_size: int = 64,
     chunk_indices: torch.Tensor | None = None,
+    retain_training_state: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     if g_cumsum is None:
         g_cumsum = chunk_local_cumsum(
@@ -2037,7 +2038,7 @@ def chunk_gla_fwd(
         output_final_state=output_final_state,
         cu_seqlens=cu_seqlens,
         chunk_size=chunk_size,
-        states_in_fp32=False,
+        states_in_fp32=retain_training_state,
         state_v_first=state_v_first,
     )
 
@@ -2188,7 +2189,7 @@ class ChunkGLAFunction(torch.autograd.Function):
         output_final_state,
         state_v_first,
         cu_seqlens,
-        # cu_seqlens_cpu,
+        retain_training_state=False,
     ):
         chunk_size = min(64, max(16, triton.next_power_of_2(q.shape[1])))
         if cu_seqlens is not None:
@@ -2200,7 +2201,8 @@ class ChunkGLAFunction(torch.autograd.Function):
         else:
             chunk_indices = None
 
-        g_cumsum, A, _, ht, o = chunk_gla_fwd(
+        g_cumsum, A, h, ht, o = chunk_gla_fwd(
+            retain_training_state=retain_training_state,
             q=q,
             k=k,
             v=v,
@@ -2222,7 +2224,8 @@ class ChunkGLAFunction(torch.autograd.Function):
                 g_cumsum = None
         else:
             g = None
-        ctx.save_for_backward(q, k, v, g, g_cumsum, initial_state, A, chunk_indices)
+        saved_h = h if retain_training_state else None
+        ctx.save_for_backward(q, k, v, g, g_cumsum, initial_state, A, chunk_indices, saved_h)
         ctx.chunk_size = chunk_size
         ctx.scale = scale
         ctx.cu_seqlens = cu_seqlens
@@ -2232,7 +2235,7 @@ class ChunkGLAFunction(torch.autograd.Function):
     @staticmethod
     @input_guard
     def backward(ctx, do, dht):
-        q, k, v, g, g_cumsum, initial_state, A, chunk_indices = ctx.saved_tensors
+        q, k, v, g, g_cumsum, initial_state, A, chunk_indices, saved_h = ctx.saved_tensors
         chunk_size, scale, cu_seqlens = ctx.chunk_size, ctx.scale, ctx.cu_seqlens
         dq, dk, dv, dg, dh0 = chunk_gla_bwd(
             q=q,
@@ -2241,7 +2244,7 @@ class ChunkGLAFunction(torch.autograd.Function):
             g=g,
             g_cumsum=g_cumsum,
             scale=scale,
-            h=None,
+            h=saved_h,
             A=A,
             initial_state=initial_state,
             do=do,
@@ -2251,7 +2254,8 @@ class ChunkGLAFunction(torch.autograd.Function):
             chunk_indices=chunk_indices,
             state_v_first=ctx.state_v_first,
         )
-        return dq.to(q), dk.to(k), dv.to(v), dg, None, dh0, None, None, None
+        gradients = (dq.to(q), dk.to(k), dv.to(v), dg, None, dh0, None, None, None, None)
+        return gradients[:len(ctx.needs_input_grad)]
 
 
 @torch.compiler.disable
@@ -2354,6 +2358,19 @@ def chunk_gla(
         *q.shape[:3],
         v.shape[-1],
     ), "v must be of shape (batch size, seq len, num of head, head dim)."
+    # Retaining the 1 GiB FP32 state trades activation memory for one fewer state scan.
+    retain_training_state = (
+        os.environ.get("FLA_GLA_REUSE_TRAIN_STATE", "0") == "1"
+        and torch.is_grad_enabled()
+        and all(t.dtype == torch.bfloat16 for t in (q, k, v, g))
+        and q.shape == (2, 2048, 16, 512)
+        and v.shape[-1] == 512
+        and cu_seqlens is None
+        and initial_state is None
+        and not output_final_state
+        and not state_v_first
+        and any(t.requires_grad for t in (q, k, v, g))
+    )
     o, final_state = ChunkGLAFunction.apply(
         q,
         k,
@@ -2364,6 +2381,6 @@ def chunk_gla(
         output_final_state,
         state_v_first,
         cu_seqlens,
-        # cu_seqlens_cpu,
+        retain_training_state,
     )
     return o, final_state
