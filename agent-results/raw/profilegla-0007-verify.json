@@ -1,0 +1,827 @@
+{
+ "device": {
+  "device": 4,
+  "pci": "0000:63:00.0"
+ },
+ "sha": "825342ba4bf8aa735993d1b91f13523bd55ec27e",
+ "branch": "agent/enflame-profilegla-0007",
+ "dirty": "?? agent-results/PROFILEGLA-0007.md\n?? agent-results/profilegla-0007_check.py\n?? agent-results/profilegla-0007_side.py\n?? agent-results/raw/gla007_op_probe.json\n?? agent-results/raw/profilegla-0007-grad-r2.jsonl\n?? agent-results/raw/profilegla-0007-noop-r2.jsonl\n?? agent-results/raw/profilegla-0007-paired.jsonl\n?? agent-results/raw/profilegla-0007-screen.jsonl\n?? agent-results/scripts/gla007_noop_counter_probe.py\n?? agent-results/scripts/gla007_op_probe.py",
+ "fixed": {
+  "B": 2,
+  "T": 2048,
+  "H": 16,
+  "K": 512,
+  "V": 512,
+  "dtype": "bf16"
+ },
+ "rounds": 3,
+ "samples": 5,
+ "start_sha": "825342ba4bf8aa735993d1b91f13523bd55ec27e",
+ "entry": {
+  "entry": {
+   "kind": "ENTRY",
+   "mode": "entry",
+   "tree": "/workspace/agent-workspaces/gla-dtype-finalize-4/.cache/profile-workspaces/profilegla-0007-c96c54731b-r1",
+   "sha": "825342ba4bf8aa735993d1b91f13523bd55ec27e",
+   "device": 4,
+   "pci": "0000:63:00.0",
+   "entry": "benchmark/test_chunk_gla_benchmark.py",
+   "protocol": "do_bench(warmup=10, rep=20, return_mode=median)",
+   "n_samples_per_call": 1,
+   "repeats": 3,
+   "fwd_only_ms_samples": [
+    16.2296,
+    16.1609,
+    16.1928
+   ],
+   "fwd_only_ms": 16.1928,
+   "fwd_bwd_ms_samples": [
+    498.6819,
+    496.7397,
+    505.0336
+   ],
+   "fwd_bwd_ms": 498.6819,
+   "fwd_bwd_spread_pct": 1.663,
+   "initial_state": null,
+   "output_final_state": false,
+   "loss": "out.sum()",
+   "load": {
+    "load1": 47.8037109375,
+    "load5": 37.09765625,
+    "load15": 33.919921875,
+    "runnable": 5,
+    "tasks": 35980
+   }
+  },
+  "spread_pct": 1.663
+ },
+ "noop_r2": {
+  "census": {
+   "official_accumulate": 17,
+   "official_fresh": 17,
+   "aug_accumulate": 17,
+   "aug_fresh": 17
+  },
+  "feasible": {
+   "official_accumulate": {
+    "ok": true,
+    "skipped": 17
+   },
+   "official_fresh": {
+    "ok": true,
+    "skipped": 17
+   },
+   "aug_accumulate": {
+    "ok": true,
+    "skipped": 17
+   },
+   "aug_fresh": {
+    "ok": true,
+    "skipped": 17
+   }
+  },
+  "summary": {
+   "official_accumulate": {
+    "real_samples": [
+     609.1216,
+     606.0562,
+     623.2747,
+     611.2997,
+     612.4218,
+     623.0366,
+     616.4826,
+     615.1075,
+     621.3178,
+     607.0913,
+     611.3458,
+     620.6617,
+     611.7462,
+     607.3193,
+     627.298
+    ],
+    "noop_samples": [
+     585.0547,
+     582.3437,
+     583.2373,
+     585.3003,
+     584.9202,
+     577.7061,
+     573.7404,
+     575.3575,
+     581.3032,
+     577.3193,
+     580.0675,
+     588.3882,
+     588.1363,
+     594.8452,
+     581.2577
+    ],
+    "real_median_ms": 612.4218,
+    "noop_median_ms": 582.3437,
+    "ceiling": 0.04911,
+    "ceiling_pct": 4.911,
+    "round_real_median_ms": [
+     611.2997,
+     616.4826,
+     611.7462
+    ],
+    "round_noop_median_ms": [
+     584.9202,
+     577.3193,
+     588.1363
+    ],
+    "round_ceiling_pct": [
+     4.315,
+     6.353,
+     3.859
+    ],
+    "round_spread_of_real": 0.0085,
+    "sign_consistent_across_rounds": true,
+    "skipped_per_step": 136,
+    "skipped_per_call": 17
+   },
+   "official_fresh": {
+    "real_samples": [
+     207.6458,
+     208.4125,
+     210.244,
+     208.2458,
+     209.199,
+     206.2181,
+     208.3361,
+     205.8322,
+     206.32,
+     206.4735,
+     207.7049,
+     208.9267,
+     206.341,
+     204.3682,
+     204.1569
+    ],
+    "noop_samples": [
+     179.7186,
+     181.2061,
+     179.5637,
+     178.7875,
+     182.2738,
+     175.3979,
+     179.9666,
+     173.5153,
+     181.0043,
+     175.3754,
+     187.3966,
+     180.1243,
+     188.8958,
+     186.6755,
+     197.4552
+    ],
+    "real_median_ms": 207.6458,
+    "noop_median_ms": 180.1243,
+    "ceiling": 0.13254,
+    "ceiling_pct": 13.254,
+    "round_real_median_ms": [
+     208.4125,
+     206.32,
+     206.341
+    ],
+    "round_noop_median_ms": [
+     179.7186,
+     175.3979,
+     187.3966
+    ],
+    "round_ceiling_pct": [
+     13.768,
+     14.987,
+     9.181
+    ],
+    "round_spread_of_real": 0.0101,
+    "sign_consistent_across_rounds": true,
+    "skipped_per_step": 136,
+    "skipped_per_call": 17
+   },
+   "aug_accumulate": {
+    "real_samples": [
+     750.7516,
+     751.6318,
+     749.6382,
+     750.3889,
+     755.1104,
+     725.6709,
+     724.9637,
+     732.2371,
+     736.1999,
+     723.0267,
+     749.0087,
+     744.7954,
+     735.9064,
+     735.7977,
+     746.2936
+    ],
+    "noop_samples": [
+     704.4251,
+     705.3266,
+     711.0251,
+     678.5845,
+     680.4554,
+     703.5587,
+     685.0262,
+     691.2769,
+     679.4284,
+     683.9301,
+     726.0582,
+     673.2487,
+     705.4136,
+     694.3254,
+     673.8176
+    ],
+    "real_median_ms": 744.7954,
+    "noop_median_ms": 691.2769,
+    "ceiling": 0.07186,
+    "ceiling_pct": 7.186,
+    "round_real_median_ms": [
+     750.7516,
+     725.6709,
+     744.7954
+    ],
+    "round_noop_median_ms": [
+     704.4251,
+     685.0262,
+     694.3254
+    ],
+    "round_ceiling_pct": [
+     6.171,
+     5.601,
+     6.776
+    ],
+    "round_spread_of_real": 0.0337,
+    "sign_consistent_across_rounds": true,
+    "skipped_per_step": 136,
+    "skipped_per_call": 17
+   },
+   "aug_fresh": {
+    "real_samples": [
+     297.2246,
+     304.012,
+     299.6096,
+     303.4429,
+     299.0987,
+     303.7488,
+     314.9331,
+     301.4433,
+     307.3689,
+     302.6508,
+     308.9099,
+     341.2941,
+     314.8841,
+     326.0834,
+     320.5367
+    ],
+    "noop_samples": [
+     242.5777,
+     248.2515,
+     242.0122,
+     245.7425,
+     244.0036,
+     245.4103,
+     250.0242,
+     244.8037,
+     246.8249,
+     246.0112,
+     260.3639,
+     252.6282,
+     252.8234,
+     253.124,
+     254.8798
+    ],
+    "real_median_ms": 304.012,
+    "noop_median_ms": 246.8249,
+    "ceiling": 0.18811,
+    "ceiling_pct": 18.811,
+    "round_real_median_ms": [
+     299.6096,
+     303.7488,
+     320.5367
+    ],
+    "round_noop_median_ms": [
+     244.0036,
+     246.0112,
+     253.124
+    ],
+    "round_ceiling_pct": [
+     18.559,
+     19.008,
+     21.031
+    ],
+    "round_spread_of_real": 0.0689,
+    "sign_consistent_across_rounds": true,
+    "skipped_per_step": 136,
+    "skipped_per_call": 17
+   }
+  },
+  "official_ceiling_pct": 4.911,
+  "official_round_ceiling_pct": [
+   4.315,
+   6.353,
+   3.859
+  ],
+  "sign_consistent_across_rounds": true,
+  "skipped_total": 136,
+  "skipped_per_call": 17.0,
+  "claimed_band_pct": [
+   2.32,
+   5.72
+  ],
+  "entry_noise_pct": [
+   5.6,
+   8.9
+  ],
+  "positive": true,
+  "above_noise": false,
+  "verdict": "WITHDRAW",
+  "verdict_rule": "withdraw unless ceiling > 0 and > 8.9% (the top of the entry's measured run-to-run noise)",
+  "other_arms": {
+   "official_fresh": {
+    "ceiling_pct": 13.254,
+    "round_ceiling_pct": [
+     13.768,
+     14.987,
+     9.181
+    ],
+    "real_median_ms": 207.6458,
+    "noop_median_ms": 180.1243
+   },
+   "aug_accumulate": {
+    "ceiling_pct": 7.186,
+    "round_ceiling_pct": [
+     6.171,
+     5.601,
+     6.776
+    ],
+    "real_median_ms": 744.7954,
+    "noop_median_ms": 691.2769
+   },
+   "aug_fresh": {
+    "ceiling_pct": 18.811,
+    "round_ceiling_pct": [
+     18.559,
+     19.008,
+     21.031
+    ],
+    "real_median_ms": 304.012,
+    "noop_median_ms": 246.8249
+   }
+  }
+ },
+ "grad_attribution": {
+  "grad_o": {
+   "sum": {
+    "stride": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "contiguous": false,
+    "storage_bytes": 2,
+    "dtype": "torch.bfloat16",
+    "numel": 33554432
+   },
+   "dense": {
+    "stride": [
+     16777216,
+     8192,
+     512,
+     1
+    ],
+    "contiguous": true,
+    "storage_bytes": 67108864,
+    "dtype": "torch.bfloat16",
+    "numel": 33554432
+   }
+  },
+  "summary": {
+   "kind": "SUMMARY",
+   "mode": "grad-r2",
+   "tree": "/workspace/agent-workspaces/gla-dtype-finalize-4/.cache/profile-workspaces/profilegla-0007-c96c54731b-r1",
+   "sha": "825342ba4bf8aa735993d1b91f13523bd55ec27e",
+   "device": 4,
+   "pci": "0000:63:00.0",
+   "pid": 3924756,
+   "medians_ms": {
+    "accumulate_sum": 572.0717,
+    "fresh_sum": 189.6282,
+    "accumulate_dense": 547.9438,
+    "fresh_dense": 187.7652
+   },
+   "samples_ms": {
+    "accumulate_sum": [
+     609.0089,
+     570.1725,
+     525.1132,
+     552.7388,
+     556.5117,
+     550.4181,
+     568.3519,
+     567.5314,
+     579.8478,
+     576.0014,
+     602.981,
+     592.822,
+     576.7144,
+     576.975,
+     572.0717
+    ],
+    "fresh_sum": [
+     188.7125,
+     192.5155,
+     194.1019,
+     189.4162,
+     186.0059,
+     188.3185,
+     189.3242,
+     189.6282,
+     187.9147,
+     187.4218,
+     200.5069,
+     203.6205,
+     208.5184,
+     207.0379,
+     206.8505
+    ],
+    "accumulate_dense": [
+     544.8995,
+     543.6459,
+     538.2446,
+     547.9438,
+     554.0024,
+     548.0245,
+     537.8447,
+     536.6305,
+     533.1233,
+     535.6017,
+     596.9573,
+     594.7822,
+     597.8042,
+     598.6173,
+     592.7063
+    ],
+    "fresh_dense": [
+     189.0588,
+     187.7652,
+     184.8966,
+     188.9659,
+     187.5568,
+     186.8288,
+     187.5083,
+     187.247,
+     186.8569,
+     184.6177,
+     193.1324,
+     195.9389,
+     197.7115,
+     195.2177,
+     192.7288
+    ]
+   },
+   "accumulate_over_fresh": 3.0168,
+   "accumulate_over_fresh_dense": 2.9182,
+   "fresh_over_accumulate": 0.3315,
+   "stride0_minus_dense_ms": 24.1279,
+   "stride0_minus_dense_pct": 4.218,
+   "dense_over_stride0_ms": -24.1279,
+   "hypothesis": "the 350-440 ms backward gap is leaf .grad.add_ on a stride-0 grad_o broadcast, not do.contiguous()",
+   "falsified_if": "accumulate/fresh < 1.5 or fresh/accumulate >= 0.8 (either makes the accumulation hypothesis untenable)",
+   "falsified": false,
+   "do_contiguous_share_pct": 0.06092,
+   "do_contiguous_note": "dense do.contiguous() measured 0.0117 ms, stride-0 materialisation 0.3485 ms in this round's probe (/tmp/pgla7_probe1.json); both are <0.1% of the accumulate gap",
+   "load": {
+    "load1": 50.8525390625,
+    "load5": 39.4814453125,
+    "load15": 35.09130859375,
+    "runnable": 37,
+    "tasks": 36008
+   }
+  },
+  "ratio": 3.0168,
+  "dense_ratio": 2.9182,
+  "do_contiguous_dense_ms": 0.0117,
+  "do_contiguous_stride0_ms": 0.3485,
+  "do_contiguous_share_of_gap_pct": 0.06092,
+  "supported": true
+ },
+ "candidates": {
+  "results": {
+   "default": {
+    "passA_median_ms": 617.8266,
+    "passB_median_ms": 583.7189,
+    "median_ms": 600.7727,
+    "launches": 17,
+    "samples_A": [
+     639.858,
+     613.7737,
+     615.9708,
+     613.3028,
+     620.8227,
+     615.3846,
+     611.8699,
+     613.4935,
+     609.5578,
+     617.8266,
+     629.1102,
+     629.399,
+     627.9083,
+     625.6191,
+     626.0261
+    ],
+    "samples_B": [
+     567.0975,
+     568.0622,
+     574.8845,
+     568.1739,
+     573.3245,
+     572.3124,
+     577.9113,
+     592.8061,
+     583.7189,
+     586.6144,
+     607.1078,
+     603.7731,
+     606.996,
+     621.4495,
+     609.1475
+    ],
+    "rel_rms": {},
+    "bitwise_equal_to_default": null,
+    "flags": {}
+   },
+   "fused_epilogue": {
+    "passA_median_ms": 532.4721,
+    "passB_median_ms": 593.622,
+    "median_ms": 563.047,
+    "launches": 17,
+    "samples_A": [
+     521.9537,
+     529.0043,
+     528.895,
+     532.4721,
+     560.3646,
+     520.0387,
+     523.014,
+     527.4438,
+     523.1171,
+     538.9776,
+     559.621,
+     559.6549,
+     553.2808,
+     560.1485,
+     562.8307
+    ],
+    "samples_B": [
+     586.1568,
+     584.3688,
+     585.0098,
+     587.0819,
+     588.3329,
+     591.7096,
+     593.7794,
+     593.8277,
+     592.7556,
+     593.622,
+     616.0263,
+     617.4183,
+     618.7123,
+     615.0113,
+     617.8727
+    ],
+    "rel_rms": {
+     "dq": 0.0,
+     "dk": 0.0,
+     "dv": 0.0,
+     "dg": 0.0
+    },
+    "bitwise_equal_to_default": true,
+    "flags": {
+     "FLAGGEMS_ENFLAME_GLA_FUSED_EPILOGUE": "1"
+    }
+   },
+   "fused_state_scan": {
+    "passA_median_ms": 512.1761,
+    "passB_median_ms": 586.199,
+    "median_ms": 549.1875,
+    "launches": 14,
+    "samples_A": [
+     503.3041,
+     510.5566,
+     509.4797,
+     512.1761,
+     514.3218,
+     526.3123,
+     496.8034,
+     523.5816,
+     495.6302,
+     497.4021,
+     512.1083,
+     539.018,
+     537.1413,
+     537.8476,
+     542.3335
+    ],
+    "samples_B": [
+     552.688,
+     556.184,
+     555.8493,
+     560.2439,
+     560.8135,
+     575.4519,
+     585.7973,
+     588.5352,
+     589.5818,
+     607.9449,
+     587.6701,
+     589.2577,
+     586.199,
+     592.6658,
+     588.3954
+    ],
+    "rel_rms": {
+     "dq": 0.0,
+     "dk": 0.0,
+     "dv": 0.0,
+     "dg": 0.0
+    },
+    "bitwise_equal_to_default": true,
+    "flags": {
+     "FLAGGEMS_ENFLAME_GLA_FUSED_STATE_SCAN": "1"
+    }
+   },
+   "keep_g_cumsum": {
+    "passA_median_ms": 565.0256,
+    "passB_median_ms": 620.6994,
+    "median_ms": 592.8625,
+    "launches": 16,
+    "samples_A": [
+     559.4905,
+     558.4708,
+     564.3785,
+     567.1077,
+     565.0256,
+     584.3586,
+     592.5361,
+     575.3454,
+     575.0045,
+     577.2712,
+     600.6631,
+     559.1429,
+     540.1564,
+     545.5274,
+     543.9305
+    ],
+    "samples_B": [
+     583.329,
+     585.0454,
+     590.1149,
+     591.7892,
+     593.3449,
+     607.2698,
+     603.9405,
+     624.0418,
+     627.7955,
+     625.1642,
+     621.3294,
+     624.7011,
+     631.2395,
+     623.3036,
+     620.6994
+    ],
+    "rel_rms": {
+     "dq": 0.0,
+     "dk": 0.0,
+     "dv": 0.0,
+     "dg": 0.0
+    },
+    "bitwise_equal_to_default": true,
+    "flags": {
+     "FLAGGEMS_ENFLAME_GLA_KEEP_G_CUMSUM": "1"
+    }
+   }
+  },
+  "rankings": {
+   "A": [
+    {
+     "name": "fused_state_scan",
+     "median_ms": 512.1761
+    },
+    {
+     "name": "fused_epilogue",
+     "median_ms": 532.4721
+    },
+    {
+     "name": "keep_g_cumsum",
+     "median_ms": 565.0256
+    },
+    {
+     "name": "default",
+     "median_ms": 617.8266
+    }
+   ],
+   "B": [
+    {
+     "name": "default",
+     "median_ms": 583.7189
+    },
+    {
+     "name": "fused_state_scan",
+     "median_ms": 586.199
+    },
+    {
+     "name": "fused_epilogue",
+     "median_ms": 593.622
+    },
+    {
+     "name": "keep_g_cumsum",
+     "median_ms": 620.6994
+    }
+   ]
+  },
+  "winner_A": "fused_state_scan",
+  "winner_B": "default",
+  "gains_vs_default_pct": {
+   "A": 17.1,
+   "B": 0.0
+  },
+  "reproducible_winner": false,
+  "margin_stable": false,
+  "fastest_valid": "default",
+  "gain_pct": 0.0,
+  "above_noise": false,
+  "noise_floor_pct": 8.9,
+  "input_seed": 20261202
+ },
+ "tests": {
+  "tests": [
+   "tests/flag_attn/test_chunk_gla.py",
+   "tests/flag_attn/test_gla_dtype_dispatch.py"
+  ],
+  "rc": 1,
+  "wall_s": 550.43,
+  "tail": [
+   "=========================== short test summary info ============================",
+   "FAILED tests/flag_attn/test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back",
+   "1 failed, 32 passed, 1 warning in 542.85s (0:09:02)"
+  ],
+  "failed": [
+   "tests/flag_attn/test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back"
+  ],
+  "errors": [],
+  "status": "PREEXISTING_ENV_FAILURE",
+  "pristine": {
+   "worktree": "/tmp/pgla7-pristine",
+   "sha": "825342ba4bf8aa735993d1b91f13523bd55ec27e",
+   "nodes": [
+    "tests/flag_attn/test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back"
+   ],
+   "rc": 1,
+   "tail": [
+    "=========================== short test summary info ============================",
+    "FAILED tests/flag_attn/test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back",
+    "1 failed in 34.51s"
+   ],
+   "failed": [
+    "tests/flag_attn/test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back"
+   ],
+   "errors": [],
+   "same_failure": true,
+   "files_from_this_round": false
+  },
+  "diagnosis": "test_gla_dtype_dispatch.py::test_semantic_guards_still_fall_back shells out to agent-results/scripts/gla008_drive.py --mode guards, which needs the untracked comparison tree .baseline-2ed (gla008_drive.py:32 BASE = ROOT/'.baseline-2ed'). That tree is absent here, so default_route_probe dies at os.unlink('/tmp/gla008_default_fp16_32x64.pt') before any GLA assertion runs. Reproduced with the identical failure on a pristine worktree of 825342b containing none of this round's files."
+ },
+ "raw_evidence": {
+  "noop_r2": {
+   "path": "/tmp/PROFILEGLA-0006-noop-r2.jsonl",
+   "present": true,
+   "rows": 26,
+   "sha256": "7dab82ad5bbe9bdcf106c27716004e6cef25bbae1fde24af42106382fcfb1aa7"
+  },
+  "grad_r2": {
+   "path": "/tmp/PROFILEGLA-0006-grad-r2.jsonl",
+   "present": true,
+   "rows": 15,
+   "sha256": "115906696f7200a939a0706f47538b1a5c3553e2878036ce261e0a6954dfaf14"
+  },
+  "full_call_ab": {
+   "path": "/workspace/agent-workspaces/gla-dtype-finalize-4/.cache/profile-workspaces/profilegla-0007-c96c54731b-r1/agent-results/raw/gla008_ab_full.jsonl",
+   "present": true,
+   "rows": 912,
+   "sha256": "15a58c92882f83c3084af8d5e5db70d21b623202181bbd648691967b88308533"
+  }
+ },
+ "claimed_band_pct": [
+  2.32,
+  5.72
+ ],
+ "entry_noise_pct": [
+  5.6,
+  8.9
+ ],
+ "ceiling_verdict": "WITHDRAW"
+}
