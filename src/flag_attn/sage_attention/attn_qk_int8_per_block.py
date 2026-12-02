@@ -64,7 +64,10 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     scale = tl.where((tl.arange(0, BLOCK_M) < 128)[:, None], row0[None, :], row1[None, :])
                 else:
                     k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
-            if not (BLOCK_M == 256 and BLOCK_N == 128):
+            if BLOCK_M == 256 and BLOCK_N <= 64:
+                row_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, q_scale_second)
+                scale = (row_scale * k_scale)[:, None]
+            elif not (BLOCK_M == 256 and BLOCK_N == 128):
                 scale = q_scale * k_scale
             qk = tl.dot(q, k).to(tl.float32) * scale
 
@@ -182,11 +185,24 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
                                     4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix, MASKED_PV, ADDITIVE_PV
                                     )
     if RAGGED_KV_LEN:
+        remaining: tl.constexpr = RAGGED_KV_LEN - prefix
+        if remaining <= 64:
+            tail_n: tl.constexpr = 16 if remaining <= 16 else 32 if remaining <= 32 else 64
+            tail_cols = tl.arange(0, tail_n)
+            k_head = K + off_z * stride_kz + (off_h // num_kv_groups) * stride_kh
+            v_head = V + off_z * stride_vz + (off_h // num_kv_groups) * stride_vh
+            tail_k = k_head + (prefix + tail_cols[None, :]) * stride_kn + offs_k[:, None]
+            tail_v = v_head + (prefix + tail_cols[:, None]) * stride_vn + offs_k[None, :]
+        else:
+            tail_n: tl.constexpr = BLOCK_N
+            tail_cols = offs_n
+            tail_k = K_ptrs + prefix * stride_kn
+            tail_v = V_ptrs + prefix * stride_vn
         acc, l_i, m_i = _attn_fwd_inner(
-            acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, RAGGED_KV_LEN - prefix,
-            K_ptrs + prefix * stride_kn, K_scale_ptr + prefix // 64, V_ptrs + prefix * stride_vn,
+            acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, remaining,
+            tail_k, K_scale_ptr + prefix // 64, tail_v,
             stride_kn, stride_vn, start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
-            BLOCK_M, HEAD_DIM, BLOCK_N, 4 - STAGE, offs_m, offs_n,
+            BLOCK_M, HEAD_DIM, tail_n, 4 - STAGE, offs_m, tail_cols,
             PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, 0, MASKED_PV, ADDITIVE_PV,
         )
     denominator = tl.where(l_i == 0, 1.0, l_i) if ZERO_NORM else l_i
