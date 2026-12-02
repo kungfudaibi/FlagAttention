@@ -193,13 +193,19 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
             q_scale_second = tl.load(Q_scale_ptr + 1, mask=start_m * BLOCK_M + 128 < qo_len, other=1.0)
     else:
         q_scale_second = q_scale
-    prefix: tl.constexpr = RAGGED_KV_LEN // BLOCK_N * BLOCK_N if RAGGED_KV_LEN else ALIGNED_KV_LEN
-    acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
+    prefix_tag: tl.constexpr = RAGGED_KV_LEN // BLOCK_N * BLOCK_N if RAGGED_KV_LEN else ALIGNED_KV_LEN
+    if RAGGED_KV_LEN and DYNAMIC_ALIGNED:
+        prefix = kv_len // BLOCK_N * BLOCK_N
+        inner_length = prefix
+    else:
+        prefix = prefix_tag
+        inner_length = kv_len
+    acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, inner_length, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, parent_mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
-                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix, MASKED_PV, ADDITIVE_PV, DYNAMIC_ALIGNED
+                                    4 - STAGE, offs_m, offs_n, PARTIAL_BOOL, SHORT_ADDITIVE, STABLE_ADDITIVE, PV_FP32, prefix_tag, MASKED_PV, ADDITIVE_PV, DYNAMIC_ALIGNED
                                     )
-    if RAGGED_KV_LEN and RAGGED_KV_LEN - prefix == 1:
+    if RAGGED_KV_LEN and RAGGED_KV_LEN % BLOCK_N == 1:
         # One real key contributes one score and one weighted value per query.
         k_last = tl.load(K + off_z * stride_kz + (off_h // num_kv_groups) * stride_kh
                          + prefix * stride_kn + offs_k)
@@ -215,7 +221,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
         l_i = l_i * alpha + weight
         acc = tl.fma(weight.to(tl.float16).to(tl.float32)[:, None], v_last.to(tl.float32)[None, :], acc * alpha[:, None])
         m_i = next_m
-    elif RAGGED_KV_LEN and RAGGED_KV_LEN - prefix == 2:
+    elif RAGGED_KV_LEN and RAGGED_KV_LEN % BLOCK_N == 2:
         k_head = K + off_z * stride_kz + (off_h // num_kv_groups) * stride_kh
         v_head = V + off_z * stride_vz + (off_h // num_kv_groups) * stride_vh
         k_last = tl.load(k_head + prefix * stride_kn + offs_k)
@@ -241,7 +247,7 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
         acc = acc * alpha[:, None] + contribution
         m_i = next_m
     elif RAGGED_KV_LEN:
-        remaining: tl.constexpr = RAGGED_KV_LEN - prefix
+        remaining: tl.constexpr = RAGGED_KV_LEN % BLOCK_N
         if remaining <= 64:
             tail_n: tl.constexpr = 16 if remaining <= 16 else 32 if remaining <= 32 else 64
             tail_cols = tl.arange(0, tail_n)
@@ -430,6 +436,13 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     if dynamic_aligned:
         # Specialize the group size and use the runtime length for the loop bound.
         aligned_kv_len = 2048 if kv_len % 2048 == 0 else 1024
+    ragged_len = kv_len if pv_fp32 and kv_len % 128 else 0
+    dynamic_ragged = ragged_len > 4096
+    if dynamic_ragged:
+        full_blocks = kv_len // 128
+        group_blocks = min(16, full_blocks & -full_blocks)
+        # Keep the original 16/8/4/2/1 grouping and specialize only the actual tail.
+        ragged_len = (16 + group_blocks) * 128 + kv_len % 128
     for grid, block_m, is_q_tail in launches:
         _attn_fwd[grid](
             q, k, v, q_scale, k_scale, o, attn_mask, lse,
@@ -442,8 +455,8 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned, ALIGNED_Q_LOAD=dynamic_aligned and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
-            RAGGED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 else 0,
+            ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, ALIGNED_Q_LOAD=dynamic_aligned and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+            RAGGED_KV_LEN=ragged_len,
             num_warps=4 if head_dim == 64 else 8,
             num_stages=num_stages,
             **launch_options)
