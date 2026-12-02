@@ -470,8 +470,10 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         group_blocks = min(16, full_blocks & -full_blocks)
         # Keep the original 16/8/4/2/1 grouping and specialize only the actual tail.
         ragged_len = (16 + group_blocks) * 128 + kv_len % 128
+    # Before the unrolled K-prefix path, masked Q loads avoid a regression on scalar K tails.
+    short_scalar_k_tail = kv_len < 1024 and kv_len % 128 in (1, 2)
     for grid, block_m, is_q_tail in launches:
-        full_q_tiles = (pv_fp32 and (qo_len > 4096 or qo_len != kv_len)
+        full_q_tiles = (pv_fp32 and (qo_len > 4096 or (qo_len != kv_len and not short_scalar_k_tail))
                         and block_m == 256 and not is_q_tail and grid[0] == qo_len // 256)
         _attn_fwd[grid](
             q, k, v, q_scale, k_scale, o, attn_mask, lse,
