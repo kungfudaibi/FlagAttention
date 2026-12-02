@@ -1,0 +1,92 @@
+{
+ "device": {
+  "device": 4,
+  "stream": "gcu:4",
+  "pci": "0000:63:00.0"
+ },
+ "sha": "22807086146c4838cd1de5f2a112ec0703f18e3e",
+ "fixed": {
+  "B": 2,
+  "T": 2048,
+  "H": 16,
+  "K": 512,
+  "V": 512,
+  "dtype": "bf16"
+ },
+ "bitwise": {
+  "o": true,
+  "ht": true,
+  "dq": true,
+  "dk": true,
+  "dv": true,
+  "dg": true,
+  "dh0": true
+ },
+ "loss": {
+  "ref_same_tensors": 71391.296875,
+  "scalar": {
+   "eager": 71031.3359375,
+   "fused": 71543.3359375
+  },
+  "rel": {
+   "eager": 0.005042084305181632,
+   "fused": 0.0021296582238337436
+  },
+  "fused_not_worse": true
+ },
+ "dispatch": {
+  "census": {
+   "_chunk_bwd_local_state_kernel": 1,
+   "_chunk_bwd_state_scan_fp32_2d_group_kernel": 2,
+   "_chunk_fwd_local_state_kernel": 2,
+   "_chunk_fwd_state_scan_fp32_2d_group_kernel": 2,
+   "_chunk_fwd_state_scan_kernel": 1,
+   "chunk_gla_bwd_kernel_dA": 1,
+   "chunk_gla_bwd_kernel_dv": 1,
+   "chunk_gla_bwd_kernel_inter": 1,
+   "chunk_gla_bwd_kernel_intra": 1,
+   "chunk_gla_fwd_A_kernel_intra_sub_intra_merge": 1,
+   "chunk_gla_fwd_A_kernel_intra_sub_intra_split": 1,
+   "chunk_gla_fwd_kernel_o_tle": 1,
+   "chunk_local_cumsum_vector_kernel": 2
+  },
+  "n_kernels": 17,
+  "fused_census": {
+   "_chunk_bwd_local_state_kernel": 1,
+   "_chunk_bwd_state_scan_fp32_2d_group_kernel": 2,
+   "_chunk_fwd_local_state_kernel": 2,
+   "_chunk_fwd_state_scan_fp32_2d_group_kernel": 2,
+   "_chunk_fwd_state_scan_kernel": 1,
+   "_dot_reduce_kernel": 2,
+   "chunk_gla_bwd_kernel_dA": 1,
+   "chunk_gla_bwd_kernel_dv": 1,
+   "chunk_gla_bwd_kernel_inter": 1,
+   "chunk_gla_bwd_kernel_intra": 1,
+   "chunk_gla_fwd_A_kernel_intra_sub_intra_merge": 1,
+   "chunk_gla_fwd_A_kernel_intra_sub_intra_split": 1,
+   "chunk_gla_fwd_kernel_o_tle": 1,
+   "chunk_local_cumsum_vector_kernel": 2
+  },
+  "attention_identical": true,
+  "added_by_switch": {
+   "_dot_reduce_kernel": 2
+  },
+  "raw_ms": {
+   "eager": [
+    259.7952,
+    256.8459,
+    261.3784
+   ],
+   "fused": [
+    125.7287,
+    125.8519,
+    130.0011
+   ]
+  }
+ },
+ "dot_sum_sites": [],
+ "tests": {
+  "rc": 0,
+  "wall_s": 723.33
+ }
+}
