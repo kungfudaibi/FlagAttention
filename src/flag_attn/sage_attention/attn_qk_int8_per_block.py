@@ -455,6 +455,17 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             raise ValueError("maxnreg must be positive")
         launch_options["maxnreg"] = maxnreg
 
+    interleave_heads = False
+    if (pv_fp32 and b == 4 and h_qo == h_kv == 32 and head_dim == 128
+            and qo_len == kv_len and qo_len in (8192, 8193)
+            and output_dtype == torch.bfloat16 and not return_lse):
+        from os import getenv
+
+        mode = getenv("FLAG_ATTN_BIV150_SAGE_QUERY_SCHEDULE", "auto").strip().lower()
+        if mode not in ("auto", "static", "off"):
+            raise ValueError("FLAG_ATTN_BIV150_SAGE_QUERY_SCHEDULE must be auto, static, or off")
+        interleave_heads = mode == "static" or (mode == "auto" and qo_len == 8192)
+
     launches = [(grid, BLOCK_M, False)]
     q_remainder = qo_len % 256
     if pv_fp32 and (0 < q_remainder <= 128 or
@@ -492,9 +503,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             h_qo, num_kv_groups,
             BLOCK_M=block_m, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K, IS_Q_TAIL=is_q_tail,
             STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-            INTERLEAVE_HEADS=(pv_fp32 and b == 4 and h_qo == h_kv == 32 and qo_len == kv_len and
-                              head_dim == 128 and qo_len == 8192 and
-                              output_dtype == torch.bfloat16 and not return_lse),
+            INTERLEAVE_HEADS=interleave_heads and not is_q_tail,
             ALIGNED_KV_LEN=aligned_kv_len, DYNAMIC_ALIGNED=dynamic_aligned or dynamic_ragged, RECTANGULAR=pv_fp32 and qo_len != kv_len, ALIGNED_Q_LOAD=((dynamic_aligned and qo_len == kv_len) or full_q_tiles) and q.data_ptr() % 64 == 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
             RAGGED_KV_LEN=ragged_len,
             num_warps=4 if head_dim == 64 and not pv_fp32 else 8,
