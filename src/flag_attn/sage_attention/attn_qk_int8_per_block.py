@@ -18,7 +18,7 @@ import triton
 import triton.language as tl
 
 @triton.jit
-def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
+def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                     start_m, mask_ptrs, stride_maskn,
                     BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr, BLOCK_N: tl.constexpr,
@@ -48,9 +48,15 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len,
                     right_scale = tl.load(K_scale_ptr + 1)
                 else:
                     right_scale = tl.load(K_scale_ptr + 1, mask=start_n + 64 < kv_len, other=1.0)
-                k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
-
-            qk = tl.dot(q, k).to(tl.float32) * (q_scale * k_scale)
+                if BLOCK_M == 256:
+                    row0 = tl.where(offs_n < 64, q_scale * k_scale, q_scale * right_scale)
+                    row1 = tl.where(offs_n < 64, q_scale_second * k_scale, q_scale_second * right_scale)
+                    scale = tl.where((tl.arange(0, BLOCK_M) < 128)[:, None], row0[None, :], row1[None, :])
+                else:
+                    k_scale = tl.where(offs_n < 64, k_scale, right_scale)[None, :]
+            if not (BLOCK_M == 256 and BLOCK_N == 128):
+                scale = q_scale * k_scale
+            qk = tl.dot(q, k).to(tl.float32) * scale
 
             if mask_block is not None:
                 if mask_block.dtype == tl.int1:
@@ -129,9 +135,10 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     q = tl.load(Q_ptrs, mask = offs_m[:, None] < qo_len)
     q_scale = tl.load(Q_scale_ptr)
     if BLOCK_M == 256:
-        second_scale = tl.load(Q_scale_ptr + 1)
-        q_scale = tl.where(tl.arange(0, BLOCK_M) < 128, q_scale, second_scale)[:, None]
-    acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
+        q_scale_second = tl.load(Q_scale_ptr + 1)
+    else:
+        q_scale_second = q_scale
+    acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
                                     start_m, mask_ptrs, stride_maskn,
                                     BLOCK_M, HEAD_DIM, BLOCK_N,
                                     4 - STAGE, offs_m, offs_n, PV_FP32, ALIGNED_KV_LEN
