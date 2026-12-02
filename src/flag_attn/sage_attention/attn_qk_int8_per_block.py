@@ -48,7 +48,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                 k = tl.load(K_ptrs)
             else:
                 k_mask = offs_n[None, :] < (kv_len - start_n)
-                if SHORT_ADDITIVE and BLOCK_M == 16:
+                if (SHORT_ADDITIVE and BLOCK_M == 16) or PV_FP32:
                     k = tl.load(K_ptrs, mask=k_mask, other=0)
                 else:
                     k = tl.load(K_ptrs, mask=k_mask)
@@ -73,6 +73,8 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
                     qk = qk + tl.where(mask_block, 0, -1.0e6)
                 else:
                     qk = qk + mask_block
+            elif PV_FP32 and not ALIGNED_KV_LEN:
+                qk = tl.where(k_mask, qk, -float("inf"))
             elif not ALIGNED_KV_LEN:
                 qk += tl.where(k_mask, 0, -1.0e6)
 
@@ -90,7 +92,7 @@ def _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len,
             if ALIGNED_KV_LEN:
                 v = tl.load(V_ptrs)
             else:
-                if SHORT_ADDITIVE and BLOCK_M == 16:
+                if (SHORT_ADDITIVE and BLOCK_M == 16) or PV_FP32:
                     v = tl.load(V_ptrs, mask=offs_n[:, None] < (kv_len - start_n), other=0)
                 else:
                     v = tl.load(V_ptrs, mask = offs_n[:, None] < (kv_len - start_n))
@@ -160,10 +162,16 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
     l_i = tl.full([BLOCK_M], 0.0 if ZERO_NORM else 1.0, dtype=tl.float32)
     acc = tl.zeros([BLOCK_M, HEAD_DIM], dtype=tl.float32)
 
-    q = tl.load(Q_ptrs, mask = offs_m[:, None] < qo_len)
+    if BLOCK_M == 256 and (not ALIGNED_KV_LEN or ALIGNED_KV_LEN % 256 != 0):
+        q = tl.load(Q_ptrs, mask=offs_m[:, None] < qo_len, other=0)
+    else:
+        q = tl.load(Q_ptrs, mask=offs_m[:, None] < qo_len)
     q_scale = tl.load(Q_scale_ptr)
     if BLOCK_M == 256:
-        q_scale_second = tl.load(Q_scale_ptr + 1)
+        if ALIGNED_KV_LEN and ALIGNED_KV_LEN % 256 == 0:
+            q_scale_second = tl.load(Q_scale_ptr + 1)
+        else:
+            q_scale_second = tl.load(Q_scale_ptr + 1, mask=start_m * BLOCK_M + 128 < qo_len, other=1.0)
     else:
         q_scale_second = q_scale
     acc, l_i, m_i = _attn_fwd_inner(acc, l_i, m_i, q, q_scale, q_scale_second, qo_len, kv_len, K_ptrs, K_scale_ptr, V_ptrs, stride_kn, stride_vn,
@@ -267,7 +275,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     )
     pv_fp32 = (
         is_biv150 and tensor_layout == "HND" and q.shape == k.shape == v.shape
-        and b == 4 and h_qo == 32 and head_dim == 128 and qo_len in (1024, 2048, 4096)
+        and b == 4 and h_qo == 32 and head_dim == 128 and 512 <= qo_len <= 4096
         and q.dtype == k.dtype == torch.int8 and v.dtype == torch.float16
         and output_dtype == torch.bfloat16 and attn_mask is None and not return_lse
         and maxnreg is None and q.is_contiguous() and k.is_contiguous() and v.is_contiguous()
@@ -336,7 +344,7 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         h_qo, num_kv_groups,
         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,
         STAGE=stage, RETURN_LSE=return_lse, SHORT_ADDITIVE=short_additive, STABLE_ADDITIVE=stable_additive, PARTIAL_BOOL=partial_bool, PV_FP32=pv_fp32, ZERO_NORM=zero_norm,
-        ALIGNED_KV_LEN=kv_len if pv_fp32 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
+        ALIGNED_KV_LEN=kv_len if pv_fp32 and kv_len % 128 == 0 else 0, MASKED_PV=masked_pv, ADDITIVE_PV=additive_pv,
         num_warps=4 if head_dim == 64 else 8,
         num_stages=num_stages,
         **launch_options)
