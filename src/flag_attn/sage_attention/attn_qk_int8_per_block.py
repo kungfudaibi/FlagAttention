@@ -181,6 +181,31 @@ def _attn_fwd(Q, K, V, Q_scale, K_scale, Out, mask, Lse,
             l_i = tl.log2(l_i) + m_i
         tl.store(lse_ptrs, l_i, mask = (offs_m < qo_len))
 
+@triton.jit
+def _single_key(Q, K, V, QS, KS, Mask, Out, Lse, Q_len, stride_mask_m, RETURN_LSE: tl.constexpr):
+    rows = tl.program_id(0) * 32 + tl.arange(0, 32)
+    channels = tl.arange(0, 128)
+    q = tl.load(Q + rows[:, None] * 128 + channels[None, :], rows[:, None] < Q_len, 0).to(tl.int32)
+    k = tl.load(K + channels).to(tl.int32)
+    bias = tl.load(Mask + rows * stride_mask_m, rows < Q_len, -float("inf"))
+    value = tl.load(V + channels).to(tl.float32)
+    qscale = tl.load(QS + rows // 128, rows < Q_len, 0.)
+    scale = qscale * tl.load(KS)
+    dot = tl.sum(q * k[None, :], 1).to(tl.float32)
+    score = dot * scale + bias
+    empty = score == -float("inf")
+    # Nonfinite scales also poison the padded lanes of the original K64 dot.
+    invalid = (scale != scale) | (tl.abs(scale) == float("inf")) | (score != score) | (score == float("inf"))
+    invalid_value = (value != value) | (tl.abs(value) == float("inf"))
+    empty_value = tl.where(invalid_value, float("nan"), 0.0)
+    output = tl.where(empty[:, None], empty_value[None, :], value[None, :])
+    output = tl.where(invalid[:, None], float("nan"), output)
+    tl.store(Out + rows[:, None] * 128 + channels[None, :], output, rows[:, None] < Q_len)
+    if RETURN_LSE:
+        lse = tl.where(invalid, float("nan"), tl.where(empty, -1.0e6 + tl.log2(63.0), score))
+        tl.store(Lse + rows, lse, rows < Q_len)
+
+
 def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             output_dtype=torch.float16, return_lse=False, maxnreg=None):
     BLOCK_M = 128
@@ -273,6 +298,13 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
         lse = torch.empty([b, h_qo, qo_len], dtype=torch.float32, device=q.device)
     else:
         lse = torch.empty([0], dtype=torch.float32, device='cpu')
+
+    if (short_additive and kv_len == 1 and b == h_qo == h_kv == 1 and tensor_layout == "HND"
+            and q.is_contiguous() and k.is_contiguous() and v.is_contiguous() and maxnreg is None):
+        _single_key[(triton.cdiv(qo_len, 32),)](
+            q, k, v, q_scale, k_scale, attn_mask, o, lse, qo_len, attn_mask.stride(2), RETURN_LSE=return_lse
+        )
+        return o, lse
 
     grid = (triton.cdiv(qo_len, BLOCK_M), h_qo, b)
     launch_options = {}
