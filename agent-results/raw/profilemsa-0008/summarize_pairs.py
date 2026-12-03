@@ -175,12 +175,16 @@ def main():
               f"[{ci[0]:+.5f}, {ci[1]:+.5f}] |")
 
     print("\n## strata by first_arm")
+    print("# median of the unrounded fastest-baseline fields, grouped by the printed")
+    print("# first_arm: this is exactly what the harness's [paired-direction] does,")
+    print("# so the stratum medians here match its print digit for digit.")
     print("| scope | first_arm | n | median delta ms | faster |")
     print("| --- | --- | --- | --- | --- |")
     for sc in SCOPES:
         groups = {}
         for p in published[sc]:
-            groups.setdefault(p["first_arm"], []).append(p["delta_ms"])
+            groups.setdefault(p["first_arm"], []).append(
+                p["fastest"] - p["baseline"])
         for arm in ("baseline", "fastest"):
             v = groups.get(arm, [])
             if v:

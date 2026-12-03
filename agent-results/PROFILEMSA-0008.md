@@ -22,7 +22,7 @@
 | **假设的"改哪里"** | 已按批准范围执行：`build_pairs` 里 slot 1 由 `(3, 2)` 改为 `(2, 3)`，`first_arm` 取 `four[min(i,j)]`，并加 `assert row["first_arm"] == four[earlier_pos]["arm"]`（`AssertionError("first_arm is not the earlier position's arm")`）。`src/`、测试、benchmark 入口、臂定义、输入、计时器、统计、判据 0 改动（§1） |
 | **标签订正是否真的改了东西** | **是，且只改标签**：对归档正式 stdout 重放，36 行 `[paired-orig]` 中 **18 行标签错**（每个 scope 6 行，**全部在 slot 1**），slot 0 的 18 行原本就对；订正后 36/36 全部等于更早位置的实测臂；**36/36 的 `delta_ms` 逐位不变**（§4） |
 | **负控（证明修正不是 no-op）** | 故意喂旧标签 → 断言在 `('attention_decode', 0, 0, 1)` 以 `printed baseline earlier fastest` 失败；喂"更晚位置"标签 → 在 `('attention_decode', 0, 0, 0)` 失败；喂缺标签输入 → 失败。三种拒绝都在本轮 `--verify` 里现场重跑（§4.3） |
-| **归档正式数据上的期望观测** | **成立**：订正标签后 `[paired-direction]` 的 full_step 两stratum 仍为 **−0.06677 / −0.06613 ms，各 6/6**；attention **−0.12666 / −0.12447 ms，各 6/6**；pooled median、12/12 计数、`sign_p=0.0005`、bootstrap CI、`[decode-decision]` 12 个键与 `a18ddf97` **完全相同**（§5.1） |
+| **归档正式数据上的期望观测** | **成立**：订正标签后 `[paired-direction]` 的 full_step 两stratum 仍为 **−0.06677 / −0.06613 ms，各 6/6**；attention **−0.12665 / −0.12447 ms，各 6/6**；pooled median、12/12 计数、`sign_p=0.0005`、bootstrap CI、`[decode-decision]` 12 个键与 `a18ddf97` **完全相同**（§5.1） |
 | **本轮新 12 对（precheck）上的期望观测** | **部分成立，且必须如实说**：attention 两stratum 各 6/6（−0.13398 / −0.12793），pooled −0.13039（12/12，CI `[-0.13792,-0.12495]`），与期望一致；**full_step 只是一半**：pooled −0.05901 ms（11/12，p=0.0063，CI `[-0.07078,-0.04663]`），stratum 为 **−0.04997（5/6）** / −0.06173（6/6）——**没有**复现"两stratum 各 6/6、约 −0.067 ms"。5/6 恰好落在否证线的**边界上**（否证条件是"少于 5/6 或变号"，5/6 未触发否证，但也不等于期望的 6/6）。因此本报告把本轮 full_step 的**顺序稳健性**降级为"边界/较弱"，只保留"pooled 显著、CI 全在 0 以下"这一条（§5.2、§5.3） |
 | **否证控制是否触发** | **未触发**（full_step 最差 stratum 为 5/6，不是"少于 5/6"；两stratum 均未变号；attention 6/6、full_step 的另一stratum 6/6）。但"期望 6/6 各一"这一条**未在 precheck 复现**，故按任务卡要求写作 order-sensitive at the boundary（§5.3） |
 | **pooled 数字是否与 `a18ddf97` 相同** | 在**同一份原始数据**（重放）上逐位相同；在**新的 12 对**上不同（full_step −0.05901 vs −0.06677，差 0.0078 ms），差异属于会话级波动，落在 0007/0008 已观测的 −0.058 ~ −0.067 区间内，但**不能**说成"新跑也逐位相同"（§5.2） |
@@ -289,7 +289,7 @@ negative_control_ok           true
 | index pooled median / faster / CI | −0.00513 / 8/12 / `[-0.00975,+0.00776]` | −0.00513 / 8/12 / `[-0.00975,+0.00776]` | **是** |
 | attention pooled | −0.12495 / 12/12 / `[-0.13179,-0.11980]` | −0.12495 / 12/12 / `[-0.13179,-0.11980]` | **是** |
 | full_step pooled | −0.06677 / 12/12 / `[-0.07268,-0.05915]` | −0.06677 / 12/12 / `[-0.07268,-0.05915]` | **是** |
-| attention strata | （打印错误，见 §4）baseline_first `−0.12473, 6/6`；fastest_first `−0.12495, 6/6` | **baseline_first −0.12666, 6/6；fastest_first −0.12447, 6/6** | 数值按位置重算，打印值本身错 |
+| attention strata | （打印错误，见 §4）baseline_first `−0.12473, 6/6`；fastest_first `−0.12495, 6/6` | **baseline_first −0.12665, 6/6；fastest_first −0.12447, 6/6** | 数值按位置重算，打印值本身错 |
 | full_step strata | （打印错误）baseline_first `−0.06245, 6/6`；fastest_first `−0.07085, 6/6` | **baseline_first −0.06677, 6/6；fastest_first −0.06613, 6/6** | 同上 |
 | index strata | （打印错误）baseline_first `+0.00134, 3/6`；fastest_first `−0.00822, 5/6` | **baseline_first −0.00681, 5/6；fastest_first +0.00111, 3/6** | 同上 |
 | 6 个 block 中位 | `[-0.07955,-0.07085,-0.04963,-0.05198,-0.06481,-0.07464]`，中位 −0.06783，6/6 | 同 | **是** |
@@ -305,10 +305,14 @@ negative_control_ok           true
 | attention pooled | −0.12495（12/12，p 0.0005，CI `[-0.13179,-0.11980]`） | **−0.13039（12/12，p 0.0005，CI `[-0.13792,-0.12495]`）** | −0.0054 |
 | full_step pooled | −0.06677（12/12，p 0.0005，CI `[-0.07268,-0.05915]`） | **−0.05901（11/12，p 0.0063，CI `[-0.07078,-0.04663]`）** | +0.0078 |
 | index strata | −0.00681 5/6 / +0.00111 3/6 | +0.00419 2/6 / −0.00409 4/6 | 变号（噪声） |
-| attention strata | −0.12666 6/6 / −0.12447 6/6 | **−0.13398 6/6 / −0.12793 6/6** | 同向、同计数 |
+| attention strata | −0.12665 6/6 / −0.12447 6/6 | **−0.13398 6/6 / −0.12793 6/6** | 同向、同计数 |
 | full_step strata | −0.06677 6/6 / −0.06613 6/6 | **−0.04997 5/6（p 0.2188）/ −0.06173 6/6（p 0.0312）** | 一个stratum掉到 5/6 |
 
-> 舍入口径：上表 index 的 `+0.00111` 是 harness 用**未舍入**的 `do_bench` 差值算出的中位再 `round(...,5)` 的结果；中位真值为 `0.001115`，恰好落在浮点表示的下半侧，所以打印 `0.00111`。若先从打印的 5 位 `delta_ms` 复算，会得到 `+0.00112`——差 1 个末位，属半 ulp 舍入，不改变符号、计数或任何结论。本报告统一引用 **harness 打印值**，并在 §8.4 的复算脚本里说明这一点。
+> **一个必须说明的坑（stratum 中位的两条算路）**：
+> 1. **harness 的算路**（`[paired-direction]` 与 `[order-label-control].corrected`）：每条 `delta_ms` 由**未舍入**的 `fastest - baseline` 现场算出，对这 12 个未舍入值分组取中位，再 `round(...,5)`；
+> 2. **只看 `[paired-orig]` 已打印的 `delta_ms`**：那 12 个值已被舍到 5 位，对这 6 个再取中位。
+>
+> 两者本轮差两处、都是半 ulp：index `fastest_first`（1 号 `+0.00111`，2 号 `+0.00112`，真值 `0.001115`）与 attention `baseline_first`（1 号 `−0.12665`，2 号 `−0.12666`，真值 `−0.126655`）。**表内一律用 1 号**，即 harness 真正打印的数。`summarize_pairs.py` 现在也按 1 号算（用 `fastest`/`baseline` 两个未舍入字段），所以它与 `[paired-direction]` 逐位相同；符号、6/6 计数、CI 与结论在任何一条算路下都不变。
 
 - **attention**：两stratum 各 6/6、pooled 12/12、CI 全在 0 以下，与期望一致，量级也一致（−0.13 左右）。
 - **full_step**：pooled 仍显著（中位 −0.05901 ≤ −0.005，p=0.0063<0.05，CI `[-0.07078,-0.04663]` 全在 0 以下），**但** `baseline_first` 这一stratum 只有 **5/6**，中位 −0.04997 比期望的 −0.067 弱约 0.017 ms。按批准的 `falsifying_control`（"少于 5/6 或变号"）**没有触发**；按 `expected_observation`（"两stratum 各 −0.067、6/6"）**没有复现**。两者都必须写，不能只挑一条。
@@ -520,7 +524,7 @@ sha256sum agent-results/raw/profilemsa-0008/*.txt \
 sha256sum /home/gcuagent/profile-evidence/msa-0008/*.stdout.log
 ```
 
-`summarize_pairs.py` 用与 harness 相同的 bootstrap（4000 次、seed `20261206`），因此 CI、中位与计数与本报告表内数值一致；唯一可能的差异是 §5.1 那类**半 ulp 舍入**：日志里的 `delta_ms` 已被 harness 舍到 5 位，脚本从舍过的值复算中位时，个别单元格会差 1 个末位（本轮只有 index 的一个 stratum：harness 打印 `+0.00111`，脚本从舍过的 delta 复算得 `+0.00112`）。报告一律采用 **harness 打印值**；这不影响符号、计数、CI 上界或任何结论。另外三个一次性脚本（`recompute_0008.py`、`audit_cli.py`、`summarize_0008.py`）只服务本轮开发期的交叉核对，**不**入 commit，放在 `/tmp/msa0008-work`；它们与本轮入库的两条命令结论一致，不影响任何数字的可复核性。
+`summarize_pairs.py` 用与 harness 相同的 bootstrap（4000 次、seed `20261206`），因此 CI、中位与计数与本报告表内数值一致；它的 stratum 表用 `[paired-orig]` 的 `fastest` / `baseline` 两个未舍入字段相减后再取中位，与 `[paired-direction]` 逐位相同（若改用已舍到 5 位的 `delta_ms` 复算，index `fastest_first` 与 attention `baseline_first` 会差 1 个末位，见 §5.1 的注）。报告一律采用 harness 的算值；这不影响符号、计数、CI 上界或任何结论。另外三个一次性脚本（`recompute_0008.py`、`audit_cli.py`、`summarize_0008.py`）只服务本轮开发期的交叉核对，**不**入 commit，放在 `/tmp/msa0008-work`；它们与本轮入库的两条命令结论一致，不影响任何数字的可复核性。
 
 ### 8.5 一次性探针所在位置（工作区外）
 
