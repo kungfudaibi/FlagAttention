@@ -420,13 +420,15 @@ index 两stratum 在 0007 重放是 5/6 与 3/6，在本轮 precheck 是 2/6 与
 
 ### 8.1 本轮提交内容
 
+（harness 与两份 raw 在首个提交 `6300b2d` 里；`summarize_pairs.py` 与本节表格的最终版在后续提交里，均在同一分支。报告自身的 sha256 会随文字改动变化，故不写死。）
+
 | 文件 | 内容 | sha256 |
 | --- | --- | --- |
 | `agent-results/PROFILEMSA-0008.md` | 本报告 | 自引用失效，评审时对 checkout 出的文件跑 `sha256sum` |
 | `agent-results/profilemsa-0008_check.py` | `--verify`（含 CPU 归档重放）/ `--benchmark`（12 对 ABBA/BAAB）harness，72409 B | `d15cc0c9876a2432c47cd041c40eed3ec5ff9626b9df69bfdec2f977123459f4` |
 | `agent-results/raw/profilemsa-0008/prior_paired_ee4ad5c8.stdout.log.txt` | 0007 正式 `benchmark:paired` 原文（被订正的数据），50985 B | `ee4ad5c8aa3f71ecc83d294fa428d0ed793f38c40a288a4d1abec7d4d94add5f` |
 | `agent-results/raw/profilemsa-0008/verify_msa_decode_order.py` | 独立标签审计器（`--require-first-arm`；按位置重算 `by_first_arm`，不改输入），3955 B | `b91bcc316737bb7913f978fa73989a8ab783170858ef38241aa6b36617381e1f` |
-| `agent-results/raw/profilemsa-0008/summarize_pairs.py` | 从任意 stdout 复算本报告全部表（pooled / strata / blocks / Event / 去掉正号对 / `--compare` / `--write-relabelled`），stdlib，无 torch | 见 `git show HEAD:agent-results/raw/profilemsa-0008/summarize_pairs.py \| sha256sum`（提交后才有定值，不预填） |
+| `agent-results/raw/profilemsa-0008/summarize_pairs.py` | 从任意 stdout 复算本报告全部表（pooled / strata / blocks / Event / 去掉正号对 / `--compare` / `--write-relabelled`），stdlib，无 torch | `be92200585bea0c735002b799a9c3462f243b83c117be203def9d081c2aa6716` |
 
 仓库 `.gitignore:82` 忽略 `*.log`，所以设备日志统一加 `.txt` 后缀才能入库；改名不改内容，sha256 仍与设备原件逐个相等。
 
