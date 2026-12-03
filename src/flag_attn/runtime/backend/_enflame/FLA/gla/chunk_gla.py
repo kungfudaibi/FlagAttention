@@ -2363,8 +2363,15 @@ def chunk_gla(
         os.environ.get("FLA_GLA_REUSE_TRAIN_STATE", "0") == "1"
         and torch.is_grad_enabled()
         and all(t.dtype == torch.bfloat16 for t in (q, k, v, g))
-        and tuple(q.shape) in ((2, 2048, 16, 512), (4, 1024, 8, 512))
-        and v.shape[-1] == 512
+        and v.shape[-1] == q.shape[-1]
+        and (
+            tuple(q.shape) in ((2, 2048, 16, 512), (4, 1024, 8, 512))
+            or (
+                q.shape[-1] == 128
+                and q.shape[1] % 64 == 0
+                and q.shape[0] * (q.shape[1] // 64) * q.shape[2] * 128 * 128 * 4 <= 512 * 1024 ** 2
+            )
+        )
         and cu_seqlens is None
         and initial_state is None
         and not output_final_state
