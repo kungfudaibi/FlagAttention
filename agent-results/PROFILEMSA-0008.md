@@ -274,6 +274,8 @@ negative_control_ok           true
 
 这条自查意味着：订正**只可能**改变标签与由标签分组的 stratum，**不可能**改变 pooled 中位、更快计数、符号检验或 bootstrap CI——因为那些都只依赖 `delta_ms` 集合。事实上这三项在两份数据上都确实没变（§5）。
 
+**关于"24/24 slot-0、24/24 slot-1"这条复核口径**：新 stdout 的 24 行 `[decode-arm]` 是 12 个 slot-0 臂（position 0/1）+ 12 个 slot-1 臂（position 2/3）。按对统计，slot 0 的 18 行 pair（3 scope × 6 轮）与 slot 1 的 18 行 pair 各要求等于其更早位置的臂，合计 **18/18 + 18/18**；按"臂 × scope"统计（每个臂在三个 scope 上各有一条标签可核），合计 **72/72**。两种口径都全部通过；`[pair-order] labels_from_earlier_position=36` 就是前者 36 行 pair 的总数。报告同时给出两个口径，是为了避免把"24 行臂"与"36 行 pair"混为一谈。
+
 ---
 
 ## 5. 期望观测 vs 实测
