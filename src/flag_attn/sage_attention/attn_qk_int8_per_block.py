@@ -471,7 +471,8 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
             raise ValueError("maxnreg must be positive")
         launch_options["maxnreg"] = maxnreg
 
-    interleave_heads = False
+    interleave_heads = (pv_fp32 and b == 8 and h_qo == h_kv == 32 and head_dim == 64
+                        and qo_len == kv_len == 4096 and output_dtype == torch.bfloat16 and not return_lse)
     if (pv_fp32 and b == 4 and h_qo == h_kv == 32 and head_dim == 128
             and qo_len == kv_len and qo_len in (4096, 8192, 8193)
             and output_dtype == torch.bfloat16 and not return_lse):
