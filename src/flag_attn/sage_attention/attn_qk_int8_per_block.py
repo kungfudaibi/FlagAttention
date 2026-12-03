@@ -401,8 +401,9 @@ def forward(q, k, v, q_scale, k_scale, tensor_layout="HND", attn_mask=None,
     pv_fp32 = (
         is_biv150 and tensor_layout == "HND" and k.shape == v.shape
         and k.shape == (b, h_kv, kv_len, head_dim) and h_kv > 0 and h_qo % h_kv == 0
-        and 1 <= b <= 4
-        and (h_qo == 32 or (b == 4 and h_qo == h_kv == 16 and qo_len == kv_len == 8192
+        and ((1 <= b <= 4 and h_qo == 32)
+             or (h_qo == h_kv == 16 and qo_len == kv_len and 512 <= qo_len <= 32768
+                 and b * qo_len == 32768
                             and head_dim == 128 and output_dtype == torch.bfloat16 and not return_lse))
         and ((qo_len == kv_len and head_dim in (64, 128) and 128 <= qo_len <= 32768)
              or (qo_len != kv_len and head_dim == 128 and 256 <= min(qo_len, kv_len)
