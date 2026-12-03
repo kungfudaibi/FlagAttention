@@ -371,15 +371,15 @@ def attention(q, k, v, causal=False, sm_scale=None, dropout_p=0.0,
     Notes:
         `num_heads_q` must be a multiple of `num_heads_k`.
     """
-    if (q.shape == (2, 16, 1, 128) and k.shape == v.shape
-            and k.ndim == 4 and k.shape[:2] == (2, 16) and k.shape[-1] == 128
+    if (q.shape in ((2, 16, 1, 128), (2, 32, 1, 64)) and k.shape == v.shape
+            and k.ndim == 4 and k.shape[:2] == q.shape[:2] and k.shape[-1] == q.shape[-1]
             and 512 <= k.shape[2] <= 524288 and (k.shape[2] & (k.shape[2] - 1)) == 0
             and not (causal or dropout_p or return_log_normalizer or return_total_attention or return_seed_offset)
             and all(t.dtype == torch.float16 and t.device == q.device and t.is_contiguous() and not t.requires_grad for t in (q, k, v))
             and q.is_cuda):
         from flag_attn import vendor_name
         if vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
-            return _decode_q1(q, k, v, 128 ** -0.5 if sm_scale is None else sm_scale)
+            return _decode_q1(q, k, v, q.shape[-1] ** -0.5 if sm_scale is None else sm_scale)
     return FlashAttention.apply(q, k, v, causal, sm_scale, dropout_p, return_log_normalizer, return_total_attention, return_seed_offset)
 
 
