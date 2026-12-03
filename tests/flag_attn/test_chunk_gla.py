@@ -1059,17 +1059,19 @@ def test_chunk_state_v_first(B, T, H, D, dtype):
 
 @pytest.mark.chunk_gla
 @pytest.mark.parametrize(
-    ("H", "D", "cu_seqlens", "dtype"),
+    ("H", "K", "V", "cu_seqlens", "dtype"),
     [
-        pytest.param(*c, id="H{}-D{}-cu_seqlens{}-{}".format(*c))
+        pytest.param(*c, id="H{}-K{}-V{}-cu_seqlens{}-{}".format(*c))
         for c in [
-            (4, 64, [0, 15], torch.float16),
-            (4, 64, [0, 256, 500, 1000], torch.float16),
-            (4, 100, [0, 15, 100, 300, 1200, 2000], torch.float16),
+            (4, 64, 64, [0, 15], torch.float16),
+            (4, 64, 64, [0, 256, 500, 1000], torch.float16),
+            (2, 96, 128, [0, 63, 512], torch.bfloat16),
+            (4, 100, 100, [0, 15, 100, 300, 1200, 2000], torch.float16),
+            (4, 100, 100, [0, 15, 100, 300, 1200, 2000], torch.bfloat16),
         ]
     ],
 )
-def test_chunk_varlen(H, D, cu_seqlens, dtype):
+def test_chunk_varlen(H, K, V, cu_seqlens, dtype):
     torch.manual_seed(42)
     os.environ["TRITON_F32_DEFAULT"] = "ieee"
     device = torch.device(test_backend.device)
@@ -1078,15 +1080,15 @@ def test_chunk_varlen(H, D, cu_seqlens, dtype):
     T = cu_seqlens[-1]
     cu = torch.tensor(cu_seqlens, dtype=torch.int32, device=device)
 
-    q = torch.rand(1, T, H, D, dtype=dtype, device=device).requires_grad_()
-    k = torch.rand(1, T, H, D, dtype=dtype, device=device).requires_grad_()
-    v = torch.rand(1, T, H, D, dtype=dtype, device=device).requires_grad_()
+    q = torch.rand(1, T, H, K, dtype=dtype, device=device).requires_grad_()
+    k = torch.rand(1, T, H, K, dtype=dtype, device=device).requires_grad_()
+    v = torch.rand(1, T, H, V, dtype=dtype, device=device).requires_grad_()
     g = F.logsigmoid(
-        torch.rand(1, T, H, D, dtype=dtype, device=device)
+        torch.rand(1, T, H, K, dtype=dtype, device=device)
     ).requires_grad_()
-    h0 = torch.rand(N, H, D, D, dtype=torch.float32, device=device).requires_grad_()
+    h0 = torch.rand(N, H, K, V, dtype=torch.float32, device=device).requires_grad_()
     do = torch.randn_like(v)
-    dht = torch.rand(N, H, D, D, dtype=torch.float32, device=device)
+    dht = torch.rand(N, H, K, V, dtype=torch.float32, device=device)
 
     ref, ref_ht = fused_recurrent_gla(
         q=q,
@@ -1107,7 +1109,7 @@ def test_chunk_varlen(H, D, cu_seqlens, dtype):
         k=k,
         v=v,
         g=g,
-        scale=D**-0.5,
+        scale=K**-0.5,
         initial_state=h0,
         output_final_state=True,
         cu_seqlens=cu,
