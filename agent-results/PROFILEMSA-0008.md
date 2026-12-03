@@ -127,7 +127,7 @@ bench_72a2e4f.py sha256           = 8bde62b1c625601e0c086a8a7ab240aec869d5a53352
 | 开发起点 | `3e367eff1bbce2a01492c296726961e5abdb9d02` |
 | 分支 | `agent/enflame-profilemsa-0008` |
 | GCU / PCI | 5 / `0000:83:00.0`（UUID `TS9B37120204`） |
-| 本轮结果 commit | **待提交**（报告不预填；正式 check 由调度器在该 commit 上执行） |
+| 本轮结果 commit | 分支 `agent/enflame-profilemsa-0008` 在交接时的 tip（**不在报告内写死自身 SHA**，避免为把 SHA 写进提交而循环提交；冻结后的自测回执由设备目录 `frozen-commit-selfrun-receipt.txt` 另存，正式 check 由调度器在该 tip 上执行） |
 | 设备证据目录 | `/home/gcuagent/profile-evidence/msa-0008/` |
 
 ### 3.2 被订正的归档正式记录（0007）
