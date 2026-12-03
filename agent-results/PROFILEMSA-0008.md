@@ -87,7 +87,10 @@ for slot, (i, j) in enumerate(PAIR_SLOTS):
 ```text
 git rev-parse HEAD                = 3e367eff1bbce2a01492c296726961e5abdb9d02
 git branch --show-current         = agent/enflame-profilemsa-0008
-git status --porcelain -uall      = （仅有本轮待提交的三个未跟踪路径，见 §8.1）
+git status --porcelain -uall      = ?? agent-results/profilemsa-0008_check.py
+                                    ?? agent-results/raw/profilemsa-0008/prior_paired_ee4ad5c8.stdout.log.txt
+                                    ?? agent-results/raw/profilemsa-0008/verify_msa_decode_order.py
+                                    （动手前的三个未跟踪路径；`summarize_pairs.py` 是本轮中途为复核新增的，见 §8.1）
 git diff --stat -- src            = （空）
 index_topk.py  sha256             = a36054247431f43cc7247d39ea9455aca46ca9c82559edfc4271c2b1f7780a78
 sparse_attn.py sha256             = d9ff978932cecd20ce4185c26c7bfacc6cea53459ed9f6db22381adc4a6bceeb
@@ -166,7 +169,7 @@ bench_72a2e4f.py sha256           = 8bde62b1c625601e0c086a8a7ab240aec869d5a53352
 | `…/state/profile-cycle/research/msa-0007-pair-order-correction.patch` | `c7573ff2…` | 上一轮已封存的单行修正补丁 |
 | `…/msa-0007-pair-order-correction.json` | `c3ecce17…` | 两份 precheck 的 CPU 重放 |
 | `…/msa-0007-arm-comparisons.json` | `a0c6f712…` | 对 `ee4ad5c8…` 的独立复算 |
-| `…/msa-0008-verify_msa_decode_order.py` | `b91bcc31…` | 独立审计器：`--require-first-arm` / `--relabel {earlier,archived,later}` |
+| `…/msa-0008-verify_msa_decode_order.py` | `b91bcc31…` | 独立审计器：按位置重算每对的 `first_arm`，`--require-first-arm` 时错签即 exit 1 |
 | `…/msa-0008-first-arm-negative-control.json` | `f2268007…` | 负控记录：旧标签 exit 1、订正 exit 0、缺标签 exit 1、订正 18 行 |
 | 仓库内 `agent-results/raw/profilemsa-0008/verify_msa_decode_order.py` | `b91bcc31…`（同一文件） | 随本轮提交，供复核者直接跑 |
 
@@ -422,7 +425,8 @@ index 两stratum 在 0007 重放是 5/6 与 3/6，在本轮 precheck 是 2/6 与
 | `agent-results/PROFILEMSA-0008.md` | 本报告 | 自引用失效，评审时对 checkout 出的文件跑 `sha256sum` |
 | `agent-results/profilemsa-0008_check.py` | `--verify`（含 CPU 归档重放）/ `--benchmark`（12 对 ABBA/BAAB）harness，72409 B | `d15cc0c9876a2432c47cd041c40eed3ec5ff9626b9df69bfdec2f977123459f4` |
 | `agent-results/raw/profilemsa-0008/prior_paired_ee4ad5c8.stdout.log.txt` | 0007 正式 `benchmark:paired` 原文（被订正的数据），50985 B | `ee4ad5c8aa3f71ecc83d294fa428d0ed793f38c40a288a4d1abec7d4d94add5f` |
-| `agent-results/raw/profilemsa-0008/verify_msa_decode_order.py` | 独立标签审计器（`--require-first-arm` / `--relabel`），3955 B | `b91bcc316737bb7913f978fa73989a8ab783170858ef38241aa6b36617381e1f` |
+| `agent-results/raw/profilemsa-0008/verify_msa_decode_order.py` | 独立标签审计器（`--require-first-arm`；按位置重算 `by_first_arm`，不改输入），3955 B | `b91bcc316737bb7913f978fa73989a8ab783170858ef38241aa6b36617381e1f` |
+| `agent-results/raw/profilemsa-0008/summarize_pairs.py` | 从任意 stdout 复算本报告全部表（pooled / strata / blocks / Event / 去掉正号对 / `--compare` / `--write-relabelled`），stdlib，无 torch | 见 `git show HEAD:agent-results/raw/profilemsa-0008/summarize_pairs.py \| sha256sum`（提交后才有定值，不预填） |
 
 仓库 `.gitignore:82` 忽略 `*.log`，所以设备日志统一加 `.txt` 后缀才能入库；改名不改内容，sha256 仍与设备原件逐个相等。
 
@@ -468,32 +472,49 @@ cd "$(git rev-parse --show-toplevel)"
 
 ### 8.4 CPU 复核（秒级，不占卡）
 
+两条命令都只用仓库内的文件，不需要设备、不需要 torch（`/tmp/p8fix.log` 是命令自己生成的中间文件，不是仓库产物）：
+
 ```bash
-# 1) 独立审计器：旧归档应被拒（exit 1），订正后应通过（exit 0）
 cd agent-results/raw/profilemsa-0008
-python3 verify_msa_decode_order.py prior_paired_ee4ad5c8.stdout.log.txt --require-first-arm
-# → ValueError: first_arm disagrees with measured position at
-#   ('attention_decode', 0, 0, 1): printed baseline earlier fastest
+
+# 1) 旧归档必须被拒：exit 1，并指出第一处错签的位置与两臂名
 python3 verify_msa_decode_order.py prior_paired_ee4ad5c8.stdout.log.txt \
-    --relabel earlier --write-relabelled /tmp/corrected.txt --require-first-arm
-# → exit 0；labels_from_earlier_position=36/36
+        baseline fastest --require-first-arm
+# → ValueError: first_arm disagrees with measured position at
+#   ('attention_decode', 0, 0, 1)
 
-# 2) 复算 pooled / strata / blocks / 18 行标签（stdlib，无 torch）
-python3 recompute_0008.py <任一 benchmark stdout> --require-first-arm
-python3 recompute_0008.py prior_paired_ee4ad5c8.stdout.log.txt \
-        --require-first-arm --expect-reject
-python3 recompute_0008.py prior_paired_ee4ad5c8.stdout.log.txt \
-        --relabel-check prior_paired_ee4ad5c8.corrected-labels.stdout.log.txt
-# → old slot labels correct {0: 18, 1: 0}；replay {0: 18, 1: 18}
-# → every delta and key byte-identical: True; labels changed: 18
+# 2) 从旧归档重打标签（只改 first_arm），再复算全部表
+python3 summarize_pairs.py prior_paired_ee4ad5c8.stdout.log.txt \
+        --write-relabelled /tmp/p8fix.log
+# → wrote /tmp/p8fix.log (60 lines, labels only)
+# → /tmp/p8fix.log 的 sha256 与设备证据目录里已有的订正副本
+#   prior_paired_ee4ad5c8.corrected-labels.stdout.log.txt 相同（a8bbadf6…），
+#   即"只改标签"可以逐字节复现
+python3 summarize_pairs.py /tmp/p8fix.log --require-first-arm
+# → first_arm mismatches 0 / 36；slot_ok {0: 18, 1: 18}
+# → index −0.00513 8/12；attention −0.12495 12/12；full_step −0.06677 12/12
+# → full_step strata −0.06677 6/6 / −0.06613 6/6
 
-# 3) 核对仓库副本与设备原件逐字节相同
-sha256sum agent-results/raw/profilemsa-0008/*.txt agent-results/raw/profilemsa-0008/*.py \
+# 3) 证明"只改标签"：同一份数据的两个版本，delta 逐值相同
+python3 summarize_pairs.py /tmp/p8fix.log \
+        --compare prior_paired_ee4ad5c8.stdout.log.txt \
+        --expect-identical-deltas
+# → measured deltas identical: True（三个 scope 的 12 个 delta 排序后逐值相等）
+
+# 4) 复算本轮 precheck（把路径换成设备证据目录里的 dev_benchmark.stdout.log）
+python3 summarize_pairs.py /path/to/dev_benchmark.stdout.log --require-first-arm
+# → pooled −0.00106 / −0.13039 / −0.05901；strata 与附录 A 一致；
+#   Event 表 −0.00138 / −0.05760 / −0.05124；
+#   full_step 去掉 s0 r0 slot0 后 n=11、−0.05964、11/11、p=0.0010
+
+# 5) 核对仓库副本与设备原件逐字节相同
+sha256sum agent-results/raw/profilemsa-0008/*.txt \
+          agent-results/raw/profilemsa-0008/*.py \
           agent-results/profilemsa-0008_check.py
 sha256sum /home/gcuagent/profile-evidence/msa-0008/*.stdout.log
 ```
 
-`recompute_0008.py`、`audit_cli.py`、`summarize_0008.py`、`local_pair_test.py` 等一次性脚本**不**入本轮 commit（它们只服务本轮审计，放在 `/tmp/msa0008-work`）；报告引用的每个数都能用上面第 2 条与第 1 条重算。
+`summarize_pairs.py` 用与 harness 相同的 bootstrap（4000 次、seed `20261206`），所以它复算出的 CI 与本报告表内数值逐位相同。另外三个一次性脚本（`recompute_0008.py`、`audit_cli.py`、`summarize_0008.py`）只服务本轮开发期的交叉核对，**不**入 commit，放在 `/tmp/msa0008-work`；它们与本轮入库的两条命令结论一致，不影响任何数字的可复核性。
 
 ### 8.5 一次性探针所在位置（工作区外）
 
