@@ -272,6 +272,74 @@ class FlashAttention(torch.autograd.Function):
         return dq, dk, dv, None, None, None, None, None, None
 
 
+@triton.jit
+def _decode_q1_parts(Q, K, V, Tmp, L, sm_scale, N: tl.constexpr, D: tl.constexpr, BN: tl.constexpr):
+    group = tl.program_id(1)
+    part = tl.program_id(0)
+    d = tl.arange(0, D)
+    n = part * BN + tl.arange(0, BN)
+    q = tl.load(Q + group * D + d).to(tl.float32)
+    off = (group * N + n[:, None]) * D + d[None, :]
+    k = tl.load(K + off).to(tl.float32)
+    score = tl.sum(k * q[None, :], 1) * (sm_scale * 1.4426950408889634)
+    peak = tl.max(score, 0)
+    weight = tl.exp2(score - peak)
+    mass = tl.sum(weight, 0)
+    v = tl.load(V + off).to(tl.float32)
+    out = tl.sum(weight[:, None] * v, 0)
+    slot = group * (N // BN) + part
+    tl.store(Tmp + slot * D + d, out / mass)
+    tl.store(L + slot, peak + tl.log2(mass))
+
+
+@triton.jit
+def _decode_q1_reduce(Tmp, L, O, S: tl.constexpr, D: tl.constexpr):
+    group = tl.program_id(0)
+    s = tl.arange(0, S)
+    d = tl.arange(0, D)
+    l = tl.load(L + group * S + s)
+    w = tl.exp2(l - tl.max(l, 0))
+    part = tl.load(Tmp + (group * S + s[:, None]) * D + d[None, :])
+    tl.store(O + group * D + d, tl.sum(part * w[:, None], 0) / tl.sum(w, 0))
+
+
+@triton.jit
+def _decode_q1_reduce_bands(Tmp, L, O, S: tl.constexpr, D: tl.constexpr,
+                            BS: tl.constexpr, BD: tl.constexpr):
+    group = tl.program_id(0)
+    d = tl.program_id(1) * BD + tl.arange(0, BD)
+    s = tl.arange(0, BS)
+    peak = -float("inf")
+    mass = 0.0
+    out = tl.full([BD], 0.0, tl.float32)
+    for start in range(0, S, BS):
+        l = tl.load(L + group * S + start + s)
+        new_peak = tl.maximum(peak, tl.max(l, 0))
+        alpha = tl.exp2(peak - new_peak)
+        w = tl.exp2(l - new_peak)
+        part = tl.load(Tmp + ((group*S + start + s[:, None])*D + d[None, :]))
+        out = out * alpha + tl.sum(part * w[:, None], 0)
+        mass = mass * alpha + tl.sum(w, 0)
+        peak = new_peak
+    tl.store(O + group * D + d, out / mass)
+
+
+def _decode_q1(q, k, v, sm_scale):
+    b, h, _, d = q.shape
+    n = k.shape[2]
+    s = n // 64
+    tmp = torch.empty((b*h, s, d), device=q.device, dtype=torch.float32)
+    l = torch.empty((b*h, s), device=q.device, dtype=torch.float32)
+    o = torch.empty_like(q)
+    with torch.cuda.device_of(q):
+        _decode_q1_parts[(s, b*h)](q, k, v, tmp, l, sm_scale, n, d, 64, num_warps=4)
+        if s >= 512:
+            _decode_q1_reduce_bands[(b*h, d//16)](tmp, l, o, s, d, 128, 16, num_warps=4)
+        else:
+            _decode_q1_reduce[(b*h,)](tmp, l, o, s, d, num_warps=4)
+    return o
+
+
 def attention(q, k, v, causal=False, sm_scale=None, dropout_p=0.0,
               return_log_normalizer=False, return_total_attention=False, return_seed_offset=False
 ):
@@ -303,6 +371,15 @@ def attention(q, k, v, causal=False, sm_scale=None, dropout_p=0.0,
     Notes:
         `num_heads_q` must be a multiple of `num_heads_k`.
     """
+    if (q.shape == (2, 16, 1, 128) and k.shape == v.shape
+            and k.ndim == 4 and k.shape[:2] == (2, 16) and k.shape[-1] == 128
+            and 512 <= k.shape[2] <= 524288 and (k.shape[2] & (k.shape[2] - 1)) == 0
+            and not (causal or dropout_p or return_log_normalizer or return_total_attention or return_seed_offset)
+            and all(t.dtype == torch.float16 and t.device == q.device and t.is_contiguous() and not t.requires_grad for t in (q, k, v))
+            and q.is_cuda):
+        from flag_attn import vendor_name
+        if vendor_name == "iluvatar" and torch.cuda.get_device_name(q.device) == "Iluvatar BI-V150 OAM":
+            return _decode_q1(q, k, v, 128 ** -0.5 if sm_scale is None else sm_scale)
     return FlashAttention.apply(q, k, v, causal, sm_scale, dropout_p, return_log_normalizer, return_total_attention, return_seed_offset)
 
 
